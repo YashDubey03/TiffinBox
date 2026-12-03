@@ -1,7 +1,9 @@
 import React from 'react'
-import Navbar from './components/common/Navbar'
-import Login from './pages/auth/Login'
-import Register from './pages/auth/Register'
+// import Navbar from './components/common/Navbar'
+// import Login from './pages/auth/Login'
+// import Register from './pages/auth/Register'
+// import ShopCreate from './components/shop/ShopCreate'
+import AppRoutes from './routes/AppRoutes'
 
 const App = () => {
   return (
@@ -9,6 +11,9 @@ const App = () => {
         {/* <Navbar/> */}
         {/* <Login/> */}
         {/* <Register/> */}
+
+        {/* <ShopCreate/> */}
+         <AppRoutes />
     </div>
   )
 }
