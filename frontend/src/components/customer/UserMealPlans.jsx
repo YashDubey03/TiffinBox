@@ -217,7 +217,7 @@ export default function UserMealPlans() {
   return (
     <div className="min-h-screen bg-[#f7faf7] text-gray-800">
       {/* Navbar */}
-      <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/95 backdrop-blur">
+      {/* <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <Link to="/user/dashboard" className="flex items-center gap-2">
             <div className="rounded-xl bg-green-600 p-2 text-white">
@@ -250,7 +250,7 @@ export default function UserMealPlans() {
             My Cart
           </Link>
         </div>
-      </header>
+      </header> */}
 
       {/* Hero */}
       <section className="overflow-hidden bg-gradient-to-br from-green-800 via-green-700 to-emerald-600 text-white">

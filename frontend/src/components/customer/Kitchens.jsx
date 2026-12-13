@@ -246,7 +246,7 @@ export default function Kitchens() {
   return (
     <div className="min-h-screen bg-[#f8faf7] text-gray-800">
       {/* Navbar */}
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-100">
+      {/* <header className="sticky top-0 z-40 bg-white border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="h-[76px] flex items-center justify-between gap-4">
             <Link to="/user/dashboard" className="flex items-center gap-2">
@@ -322,7 +322,7 @@ export default function Kitchens() {
             </div>
           )}
         </div>
-      </header>
+      </header> */}
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Breadcrumb */}

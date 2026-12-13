@@ -103,7 +103,7 @@ export default function UserCart() {
   if (cartItems.length === 0) {
     return (
       <div className="min-h-screen bg-[#f8faf7] text-gray-800">
-        <header className="border-b border-gray-100 bg-white">
+        {/* <header className="border-b border-gray-100 bg-white">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
             <Link to="/user/dashboard" className="flex items-center gap-2">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-600 text-white">
@@ -120,7 +120,7 @@ export default function UserCart() {
               Explore Kitchens
             </Link>
           </div>
-        </header>
+        </header> */}
 
         <main className="mx-auto flex min-h-[75vh] max-w-7xl flex-col items-center justify-center px-4 py-16 text-center">
           <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-green-100 text-green-700">
@@ -153,7 +153,7 @@ export default function UserCart() {
   return (
     <div className="min-h-screen bg-[#f8faf7] text-gray-800">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-gray-100 bg-white">
+      {/* <header className="sticky top-0 z-40 border-b border-gray-100 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <Link to="/user/dashboard" className="flex items-center gap-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-600 text-white">
@@ -169,7 +169,7 @@ export default function UserCart() {
             Secure Checkout
           </div>
         </div>
-      </header>
+      </header> */}
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <Link

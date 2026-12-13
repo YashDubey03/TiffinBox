@@ -231,7 +231,7 @@ export default function UserNotifications() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Navbar */}
-      <header className="sticky top-0 z-30 border-b border-gray-100 bg-white">
+      {/* <header className="sticky top-0 z-30 border-b border-gray-100 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <Link to="/user/dashboard" className="flex items-center gap-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-600 text-xl text-white">
@@ -250,7 +250,7 @@ export default function UserNotifications() {
             <span>Back to Home</span>
           </Link>
         </div>
-      </header>
+      </header> */}
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Heading */}

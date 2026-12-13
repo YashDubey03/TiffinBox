@@ -355,7 +355,7 @@ export default function FoodCategories() {
   return (
     <div className="min-h-screen bg-[#f8faf8] text-gray-800">
       {/* Navbar */}
-      <nav className="sticky top-0 z-40 border-b border-gray-100 bg-white/95 backdrop-blur">
+      {/* <nav className="sticky top-0 z-40 border-b border-gray-100 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
           <Link to="/user/dashboard" className="flex items-center gap-2">
             <div className="rounded-xl bg-green-700 p-2 text-white">
@@ -404,7 +404,7 @@ export default function FoodCategories() {
             </Link>
           </div>
         </div>
-      </nav>
+      </nav> */}
 
       {notification && (
         <div className="fixed right-5 top-20 z-50 rounded-xl bg-gray-900 px-5 py-3 text-sm font-medium text-white shadow-xl">
