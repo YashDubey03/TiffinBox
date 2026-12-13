@@ -1,6 +1,20 @@
 
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+
+// ----------------------Auth Routes -------------------------------------
+
+// login route 
+import Login from "../pages/auth/Login";
+
+// register route
+import Register from "../pages/auth/Register";
+
+
+
+// ----------------------Shop Owner Routes -------------------------------------
+
+
 // Existing Shop Creation component
 import ShopCreate from "../components/shop/ShopCreate";
 
@@ -43,12 +57,73 @@ import AddFoodItem from "../components/shop/AddFoodItem";
 
 
 
+
+// ----------------------user Routes -------------------------------------
+
+
+// user layout 
+import CustomerLayout from "../layouts/CustomerLayout";
+
+// user Dashboard 
+import UserDashboard from "../components/customer/Dashboard";
+
+// user Kitchen 
+import Kitchens from "../components/customer/Kitchens";
+
+// kitchen details 
+import KitchenDetails from "../components/customer/KitchenDetails";
+
+// Food Categories 
+import FoodCategories from "../components/customer/FoodCategories";
+
+// User UserFoodDetails
+import UserFoodDetails from "../components/customer/UserFoodDetails";
+
+// daily menu details
+import UserDailyMenu from "../components/customer/DailyMenu";
+
+// user cart
+import UserCart from "../components/customer/UserCart";
+
+// user setting 
+import UserSettings from "../components/customer/UserSettings";
+
+// user support routes 
+
+import UserSupport from "../components/customer/UserSupport";
+
+// user profile 
+import UserProfile from "../components/customer/UserProfile";
+
+// user Address 
+import UserAddresses from "../components/customer/UserAddresses";
+
+// user notifiactions 
+import UserNotifications from "../components/customer/UserNotifications";
+
+// user feedback 
+import UserReviews from "../components/customer/UserReviews";
+
+// user orders 
+import UserOrders from "../components/customer/UserOrders";
+
+// user faviorites
+import UserFavourites from "../components/customer/UserFavourites";
+
+// user plans 
+import UserMealPlans from "../components/customer/UserMealPlans";
+
+// user checkout 
+import UserCheckout from "../components/customer/UserCheckout";
+
+
+
 export default function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
 
-        {/* Shop Routes  */}
+        {/* ------------------------------- Shop Routes-------------------------  */}
 
         {/* Shop Creation */}
         <Route path="/shop/create" element={<ShopCreate />} />
@@ -97,18 +172,95 @@ export default function AppRoutes() {
 
 
 
+{/* ------------------------------------user Routes--------------------  */}
+
+
+        <Route path="/user" element={<CustomerLayout />}/>
+
+          <Route
+            index
+            element={<Navigate to="dashboard" replace />}
+          />
+
+
+{/* User Dashboard  */}
+
+<Route path="/user/dashboard" element={<UserDashboard />} />
+
+{/* User Kitchen  */}
+<Route path="/user/kitchens" element={<Kitchens />} />
+
+{/* kitchen details  */}
+<Route
+  path="/user/kitchens/:id"
+  element={<KitchenDetails />}
+/>
+
+{/* food categories  */}
+<Route path="/user/categories" element={<FoodCategories />} />
+
+{/* User Food Details  */}
+<Route path="/user/food/:id" element={<UserFoodDetails />} />
+
+
+{/* daily menu details  */}
+<Route path="/user/daily-menu" element={<UserDailyMenu />} />
+
+{/* user cart  */}
+<Route path="/user/cart" element={<UserCart />} />
+
+{/* user setting  */}
+<Route path="/user/settings" element={<UserSettings />} />
+
+{/* user support routes  */}
+<Route path="/user/support" element={<UserSupport />} />
+
+{/* user Profile */}
+<Route path="/user/profile" element={<UserProfile />} />
+
+{/* user Address  */}
+<Route path="/user/addresses" element={<UserAddresses />} />
+
+{/* User Notifications  */}
+<Route
+  path="/user/notifications"
+  element={<UserNotifications />}
+/>
+
+
+{/* user Feedback   */}
+<Route path="/user/reviews" element={<UserReviews />} />
+
+{/* user orders */}
+<Route path="/user/orders" element={<UserOrders />} />
+
+{/* user Favourites */}
+
+<Route
+  path="/user/favourites"
+  element={<UserFavourites />}
+/>
+
+{/* user plans  */}
+<Route path="/user/plans" element={<UserMealPlans />} />
+
+{/* user checkout  */}
+
+
+<Route path="/user/checkout" element={<UserCheckout />} />
+
+
+
+
+{/* ---------------------------- login routes------------------------  */}
+<Route path="/login" element={<Login />} />
+{/* register route  */}
+<Route path="/register" element={<Register />} />
 
         {/* Default Route */}
-        {/* <Route
-          path="/"
-          element={<Navigate to="/shop/create" replace />}
-        /> */}
 
-        {/* Unknown Routes */}
-        {/* <Route
-          path="*"
-          element={<Navigate to="/shop/create" replace />}
-        /> */}
+
+      
       </Routes>
     </BrowserRouter>
   );
