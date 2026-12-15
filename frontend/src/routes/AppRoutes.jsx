@@ -119,6 +119,102 @@ import UserCheckout from "../components/customer/UserCheckout";
 
 
 
+
+
+
+
+
+
+// -------------------------SUPER ADMIN ------------------------------
+
+import AdminLayout from "../layouts/AdminLayout";
+
+// admin login 
+
+import AdminLogin from "../pages/admin/auth/AdminLogin";
+
+
+// admin dashboard 
+
+import AdminDashboard from "../pages/admin/Dashboard/Dashboard";
+
+
+// manage users 
+import ManageUsers from "../pages/admin/userManagemant/ManageUsers";
+
+// user details
+
+import UserDetails from "../pages/admin/userManagemant/UserDetails";
+
+// manage owner 
+import ManageOwners from "../pages/admin/userManagemant/ManageOwners";
+
+// kitchen approval
+
+import KitchenApprovals from "../pages/admin/userManagemant/KitchenApprovals";
+
+// KitchenDetails 
+
+import AdminKitchenDetails from "../components/customer/KitchenDetails";
+
+// ManageCategories 
+import ManageCategories from "../pages/admin/plateformManagement/ManageCategories";
+
+// Manage Food Items 
+
+import AdminManageFoodItems from "../pages/admin/plateformManagement/AdminManageFoodItems";
+
+
+// order details 
+import OrderDetails from "../pages/admin/operations/OrderDetails";
+
+// all orders
+
+import AllOrders from "../pages/admin/operations/AllOrders";
+
+// subscriptions
+
+import SubscriptionManagement from "../pages/admin/operations/SubscriptionManagement";
+
+// refunds and disputes 
+import RefundsDisputes from "../pages/admin/operations/RefundsDisputes";
+
+// delivery management
+import DeliveryMonitoring from "../pages/admin/operations/DeliveryMonitoring";
+
+// reviews and complaints 
+import ReviewsComplaints from "../pages/admin/operations/ReviewsComplaints"; 
+
+
+// payment and transactions
+
+import PaymentsTransactions from "../pages/admin/finance/PaymentsTransactions";
+
+// CommissionManagement 
+import CommissionManagement from "../pages/admin/finance/CommissionManagement";
+
+
+// offers and coupons management
+import OffersCoupons from "../pages/admin/marketing_analysis/OffersCoupons";
+
+// report analysis
+import ReportsAnalytics from "../pages/admin/marketing_analysis/ReportsAnalytics";
+
+// notification management 
+
+import NotificationsManagement from "../pages/admin/marketing_analysis/NotificationsManagement";
+
+// plateform settings management
+ import PlatformSettings from "../pages/admin/system/PlatformSettings";
+
+ // admin profile
+ import AdminProfile from "../pages/admin/system/AdminProfile";
+
+// tax and invoice management
+import TaxInvoices from "../pages/admin/finance/TaxInvoices";
+
+
+
 // export default function AppRoutes() {
 //   return (
 //     <BrowserRouter>
@@ -267,15 +363,6 @@ import UserCheckout from "../components/customer/UserCheckout";
 //   );
 // }
 
-
-
-
-
-
-
-
-
-
 export default function AppRoutes() {
   return (
     <BrowserRouter>
@@ -332,6 +419,123 @@ export default function AppRoutes() {
           <Route path="plans" element={<UserMealPlans />} />
 
         </Route>
+
+
+{/* --------------------------- ADMIN ROUTES----------------- */}
+
+
+{/* Admin Login - without sidebar */}
+<Route path="/admin/login" element={<AdminLogin />} />
+
+
+<Route path="/admin" element={<AdminLayout />}>
+  <Route
+    index
+    element={<Navigate to="dashboard" replace />}
+  />
+
+
+
+// dashboard route for admin
+<Route path="dashboard" element={<AdminDashboard />} />
+
+// manage user 
+<Route path="users" element={<ManageUsers />} />
+
+// manage owner
+<Route path="owners" element={<ManageOwners />} />
+
+// user details
+
+<Route path="users/:id" element={<UserDetails />} />
+
+
+// kitchen approval
+<Route
+  path="owners/approvals"
+  element={<KitchenApprovals />}
+/>
+
+// kitchin details
+<Route path="owners/:id" element={<AdminKitchenDetails />} />
+
+//  manage categories
+
+<Route path="categories" element={<ManageCategories />} />
+
+// admin manage food items
+
+<Route path="food-items" element={<AdminManageFoodItems />} />
+
+// all orders 
+
+<Route path="orders" element={<AllOrders />} />
+
+// order details 
+<Route path="orders/:id" element={<OrderDetails />} />
+
+// subscription management
+<Route
+  path="subscriptions"
+  element={<SubscriptionManagement />}
+/>
+
+<Route path="refunds" element={<RefundsDisputes />} />
+
+// delivery management 
+
+<Route path="delivery" element={<DeliveryMonitoring />} />
+
+// reviews and complaints
+<Route path="reviews" element={<ReviewsComplaints />} />
+
+// payments management
+
+<Route
+  path="payments"
+  element={<PaymentsTransactions />}
+/>
+
+
+// commission management
+<Route
+  path="commissions"
+  element={<CommissionManagement />}
+/>
+
+// offers and coupons management
+<Route path="coupons" element={<OffersCoupons />} />
+
+// report analysis
+<Route path="analytics" element={<ReportsAnalytics />} />
+
+// notification management
+<Route path="notifications" element={<NotificationsManagement />} />
+
+// platform settings management
+<Route path="settings" element={<PlatformSettings />} />
+
+// admin profile
+<Route path="profile" element={<AdminProfile />} />
+
+// tax invoices 
+<Route path="taxes" element={<TaxInvoices />} />
+  </Route>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         {/* ---------------- AUTH ROUTES ---------------- */}
         <Route path="/login" element={<Login />} />
