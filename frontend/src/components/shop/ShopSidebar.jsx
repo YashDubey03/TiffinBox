@@ -13,6 +13,7 @@ import {
   Settings,
   LogOut,
   ChefHat,
+  Wallet,
   X,
   IndianRupee,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const menuItems = [
   { title: "Subscriptions", path: "/owner/subscriptions", icon: CreditCard },
   { title: "Customers", path: "/owner/customers", icon: Users },
   { title: "Reviews", path: "/owner/reviews", icon: Star },
+  { title: "Earnings", path: "/owner/earnings", icon: Wallet },
   { title: "Settings", path: "/owner/settings", icon: Settings },
 ];
 

@@ -48,8 +48,23 @@ const handleLogin = (e) => {
   e.preventDefault();
   setError("");
 
+  // Log complete login form details
+  console.log("========== TIFFINBOX LOGIN DETAILS ==========");
+
+  console.log("Complete Form Data:", {
+    role: selectedRole,
+    email: form.email,
+    password: form.password,
+  });
+  console.log("============================================");
+
   if (!form.email.trim() || !form.password) {
     setError("Please enter your email and password.");
+    return;
+  }
+
+  if (!selectedRole) {
+    setError("Please select your account type.");
     return;
   }
 
@@ -63,19 +78,16 @@ const handleLogin = (e) => {
 
   const user = JSON.parse(savedUser);
 
-  // Check email
   if (user.email.toLowerCase() !== form.email.trim().toLowerCase()) {
     setError("Account not found with this email.");
     return;
   }
 
-  // Check selected role
   if (user.role !== selectedRole) {
     setError("Please select the correct account type.");
     return;
   }
 
-  // Temporary frontend-only login
   localStorage.setItem("tiffinbox_logged_in", "true");
 
   if (user.role === "customer") {
@@ -149,6 +161,7 @@ const handleLogin = (e) => {
                 </div>
 
                 <div className="space-y-4">
+                  {/* customer login  */}
                   <button
                     type="button"
                     onClick={() => selectRole("customer")}
@@ -173,6 +186,7 @@ const handleLogin = (e) => {
                     />
                   </button>
 
+{/* shop owner login  */}
                   <button
                     type="button"
                     onClick={() => selectRole("shop")}
@@ -196,6 +210,32 @@ const handleLogin = (e) => {
                       className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-green-700"
                     />
                   </button>
+{/* admin login  */}
+
+{/* Admin Login */}
+<button
+  type="button"
+  onClick={() => navigate("/admin/login")}
+  className="group flex w-full items-center gap-4 rounded-2xl border-2 border-gray-200 bg-white p-5 text-left transition hover:border-green-600 hover:bg-green-50"
+>
+  <div className="rounded-xl bg-blue-100 p-4 text-blue-700">
+    <ShieldCheck size={28} />
+  </div>
+
+  <div className="flex-1">
+    <h3 className="font-bold text-gray-900">
+      Admin Login
+    </h3>
+    <p className="mt-1 text-sm text-gray-500">
+      Access the TiffinBox administration dashboard.
+    </p>
+  </div>
+
+  <ArrowRight
+    size={20}
+    className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-green-700"
+  />
+</button>
                 </div>
 
                 {error && (
@@ -323,7 +363,7 @@ const handleLogin = (e) => {
 
                   <button
                     type="submit"
-                    disabled={loading}
+                    // disabled={loading}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 py-3.5 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading ? "Signing in..." : "Login"}

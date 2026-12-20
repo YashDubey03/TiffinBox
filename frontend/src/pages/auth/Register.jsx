@@ -32,7 +32,10 @@ export default function Register() {
     phone: "",
     password: "",
     confirmPassword: "",
+    role: selectedRole,
   });
+
+ 
 
   const handleChange = (e) => {
     setForm({
@@ -73,7 +76,11 @@ const handleRegister = (e) => {
     email: form.email.trim(),
     phone: form.phone.trim(),
     role: selectedRole,
+    password: form.password,
   };
+
+  console.log(`${selectedRole}` , user);
+
 
   // Temporary frontend-only demo registration
   localStorage.setItem("tiffinbox_user", JSON.stringify(user));
@@ -351,7 +358,7 @@ const handleRegister = (e) => {
 
             <button
               type="submit"
-              disabled={loading}
+              // disabled={loading}
               className="w-full bg-green-800 hover:bg-green-900 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 transition"
             >
               {loading ? "Creating Account..." : "Create Account"}

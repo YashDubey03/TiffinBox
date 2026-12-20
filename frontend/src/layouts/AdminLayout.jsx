@@ -118,6 +118,11 @@ const navigation = [
  path: "/admin/refunds",
  icon: PackageArrowBendUpLeft,
       },
+      {
+name : "Support Tickets",
+path : "/admin/support",
+icon : Headset,
+      },
     ],
   },
   {

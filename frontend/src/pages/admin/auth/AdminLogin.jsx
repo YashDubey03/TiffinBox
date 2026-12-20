@@ -65,6 +65,8 @@ export default function AdminLogin() {
     const demoEmail = "admin@tiffinbox.com";
     const demoPassword = "Admin@123";
 
+
+
     if (email !== demoEmail || password !== demoPassword) {
       setError("Invalid admin email or password.");
       return;
@@ -76,8 +78,10 @@ export default function AdminLogin() {
       email,
       role: "superadmin",
       name: "Super Admin",
-      loggedIn: true,
+        password : password
     };
+
+console.log("Admin login successful:", adminData);
 
     localStorage.setItem(
       "tiffinbox_admin",
@@ -249,7 +253,7 @@ export default function AdminLogin() {
                 Welcome Back
               </p>
 
-              <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              <h2 className="text-3xl font-bold tracking-tight text-slate-90 sm:text-4xl">
                 Admin Login
               </h2>
 
@@ -370,7 +374,7 @@ export default function AdminLogin() {
               {/* Login Button */}
               <button
                 type="submit"
-                disabled={loading}
+                // disabled={loading}
                 className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#153D2B] py-4 text-sm font-bold text-white shadow-lg shadow-green-900/15 transition hover:bg-[#20563C] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {loading ? "Signing in..." : "Sign In to Dashboard"}

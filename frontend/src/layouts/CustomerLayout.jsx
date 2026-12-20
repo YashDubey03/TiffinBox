@@ -227,13 +227,13 @@ export default function CustomerLayout() {
           </div>
 
           <div className="flex items-center gap-3 sm:gap-5">
-            <Link
+            {/* <Link
               to="/user/search"
               className="rounded-xl p-2.5 text-gray-500 transition hover:bg-green-50 hover:text-green-600"
               aria-label="Search"
             >
               <Search size={20} />
-            </Link>
+            </Link> */}
 
             <Link
               to="/user/notifications"

@@ -56,6 +56,8 @@ import Settings from "../components/shop/Settings";
 //  Add Food Item
 import AddFoodItem from "../components/shop/AddFoodItem";
 
+// earning 
+import Earnings from "../pages/shop/Earnings";
 
 
 
@@ -117,6 +119,13 @@ import UserMealPlans from "../components/customer/UserMealPlans";
 // user checkout 
 import UserCheckout from "../components/customer/UserCheckout";
 
+// suport ticket details
+import SupportTickets from "../pages/admin/operations/SupportTickets";
+
+// subscriptions
+import MySubscriptions from "../components/customer/MySubscriptions";
+// user payment history 
+import PaymentHistory from "../components/customer/PaymentHistory";
 
 
 
@@ -214,155 +223,6 @@ import NotificationsManagement from "../pages/admin/marketing_analysis/Notificat
 import TaxInvoices from "../pages/admin/finance/TaxInvoices";
 
 
-
-// export default function AppRoutes() {
-//   return (
-//     <BrowserRouter>
-//       <Routes>
-
-//         {/* ------------------------------- Shop Routes-------------------------  */}
-
-//         {/* Shop Creation */}
-//         <Route path="/shop/create" element={<ShopCreate />} />
-
-//         {/* Shop Owner Panel */}
-//         <Route path="/owner" element={<ShopLayout />}>
-//           <Route
-//             index
-//             element={<Navigate to="/owner/dashboard" replace />}
-//           />
-// {/* shop Dashboard  */}
-//           <Route path="dashboard" element={<Dashboard />} />
-// {/* Shop Profile  */}
-//           <Route path="shop-profile" element={<ShopProfile />} />
-// {/* Shop categories  */}
-// <Route path="categories" element={<Categories />} />
-// {/* Shop Owner Food Items */}
-// <Route path="menu" element={<MenuItems />} />
-// {/* Shop Daily Menu  */}
-// <Route path="daily-menu" element={<DailyMenu />} />
-// {/* shop meal plan */}
-
-// <Route path="plans" element={<MealPlans />} />
-// {/* shop orders  */}
-// <Route path="orders" element={<Orders />} />
-
-// {/* Shop Subscription Management  */}
-
-// <Route path="subscriptions" element={<Subscriptions />} />
-// {/* Shop Customer Management  */}
-// <Route path="customers" element={<Customers />} />
-
-// {/* shop reviews management  */}
-// <Route path ="reviews" element={<Reviews />} />
-
-// {/* shop setting management  */}
-// <Route path="settings" element={<Settings />} />
-
-
-// {/* Add Food Item  */}
-// <Route path="menu/add" element={<AddFoodItem />} />
-//    </Route>
-
-
-
-
-
-
-// {/* ------------------------------------user Routes--------------------  */}
-
-
-//         <Route path="/user" element={<CustomerLayout />}/>
-
-//           <Route
-//             index
-//             element={<Navigate to="dashboard" replace />}
-//           />
-
-
-// {/* User Dashboard  */}
-
-// <Route path="/user/dashboard" element={<UserDashboard />} />
-
-// {/* User Kitchen  */}
-// <Route path="/user/kitchens" element={<Kitchens />} />
-
-// {/* kitchen details  */}
-// <Route
-//   path="/user/kitchens/:id"
-//   element={<KitchenDetails />}
-// />
-
-// {/* food categories  */}
-// <Route path="/user/categories" element={<FoodCategories />} />
-
-// {/* User Food Details  */}
-// <Route path="/user/food/:id" element={<UserFoodDetails />} />
-
-
-// {/* daily menu details  */}
-// <Route path="/user/daily-menu" element={<UserDailyMenu />} />
-
-// {/* user cart  */}
-// <Route path="/user/cart" element={<UserCart />} />
-
-// {/* user setting  */}
-// <Route path="/user/settings" element={<UserSettings />} />
-
-// {/* user support routes  */}
-// <Route path="/user/support" element={<UserSupport />} />
-
-// {/* user Profile */}
-// <Route path="/user/profile" element={<UserProfile />} />
-
-// {/* user Address  */}
-// <Route path="/user/addresses" element={<UserAddresses />} />
-
-// {/* User Notifications  */}
-// <Route
-//   path="/user/notifications"
-//   element={<UserNotifications />}
-// />
-
-
-// {/* user Feedback   */}
-// <Route path="/user/reviews" element={<UserReviews />} />
-
-// {/* user orders */}
-// <Route path="/user/orders" element={<UserOrders />} />
-
-// {/* user Favourites */}
-
-// <Route
-//   path="/user/favourites"
-//   element={<UserFavourites />}
-// />
-
-// {/* user plans  */}
-// <Route path="/user/plans" element={<UserMealPlans />} />
-
-// {/* user checkout  */}
-
-
-// <Route path="/user/checkout" element={<UserCheckout />} />
-
-
-
-
-// {/* ---------------------------- login routes------------------------  */}
-// <Route path="/login" element={<Login />} />
-// {/* register route  */}
-// <Route path="/register" element={<Register />} />
-
-//         {/* Default Route */}
-
-
-      
-//       </Routes>
-//     </BrowserRouter>
-//   );
-// }
-
 export default function AppRoutes() {
   return (
     <BrowserRouter>
@@ -390,6 +250,7 @@ export default function AppRoutes() {
           <Route path="customers" element={<Customers />} />
           <Route path="reviews" element={<Reviews />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="earnings" element={<Earnings />} />
         </Route>
 
         {/* ---------------- CUSTOMER ROUTES ---------------- */}
@@ -417,6 +278,14 @@ export default function AppRoutes() {
           <Route path="orders" element={<UserOrders />} />
           <Route path="favourites" element={<UserFavourites />} />
           <Route path="plans" element={<UserMealPlans />} />
+          <Route
+  path="subscriptions"
+  element={<MySubscriptions />}
+/>
+ <Route
+    path="payments"
+    element={<PaymentHistory />}
+  />
 
         </Route>
 
@@ -520,13 +389,14 @@ export default function AppRoutes() {
 
 // tax invoices 
 <Route path="taxes" element={<TaxInvoices />} />
+
+// support tickets 
+<Route path="support" element={<SupportTickets />} />
+
+
+
+
   </Route>
-
-
-
-
-
-
 
 
 

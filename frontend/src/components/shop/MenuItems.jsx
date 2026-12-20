@@ -126,17 +126,29 @@ export default function MenuItems() {
     setFoodItems((previous) => previous.filter((item) => item.id !== id));
   };
 
-  const saveEdit = (e) => {
-    e.preventDefault();
+const saveEdit = (e) => {
+  e.preventDefault();
 
-    setFoodItems((previous) =>
-      previous.map((item) =>
-        item.id === editingItem.id ? editingItem : item
-      )
-    );
+  if (!editingItem.name.trim() || Number(editingItem.price) <= 0) {
+    alert("Please enter a valid food name and price.");
+    return;
+  }
 
-    setEditingItem(null);
-  };
+  setFoodItems((previous) =>
+    previous.map((item) =>
+      item.id === editingItem.id
+        ? {
+            ...editingItem,
+            price: Number(editingItem.price),
+          }
+        : item
+    )
+  );
+
+  console.log("Updated Food Item:", editingItem);
+
+  setEditingItem(null);
+};
 
   return (
     <div className="space-y-6">
@@ -255,15 +267,15 @@ export default function MenuItems() {
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-green-50 text-green-600">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <Utensils size={20} />
-                        )}
+                       {item.image ? (
+  <img
+    src={item.image}
+    alt={item.name}
+    className="h-full w-full object-cover"
+  />
+) : (
+  <Utensils size={20} />
+)}
                       </div>
 
                       <div>
@@ -362,90 +374,231 @@ export default function MenuItems() {
       </div>
 
       {/* Edit Modal */}
-      {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form
-            onSubmit={saveEdit}
-            className="w-full max-w-md space-y-5 rounded-2xl bg-white p-6 shadow-xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-900">
-                Edit Food Item
-              </h2>
-              <button
-                type="button"
-                onClick={() => setEditingItem(null)}
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Food Name
-              </label>
-              <input
-                required
-                value={editingItem.name}
-                onChange={(e) =>
-                  setEditingItem({ ...editingItem, name: e.target.value })
-                }
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
-              />
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Category
-              </label>
-              <input
-                required
-                value={editingItem.category}
-                onChange={(e) =>
-                  setEditingItem({ ...editingItem, category: e.target.value })
-                }
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
-              />
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Price (₹)
-              </label>
-              <input
-                required
-                min="1"
-                type="number"
-                value={editingItem.price}
-                onChange={(e) =>
-                  setEditingItem({
-                    ...editingItem,
-                    price: Number(e.target.value),
-                  })
-                }
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
-              />
-            </div>
-
-            <div className="flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setEditingItem(null)}
-                className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
-              >
-                Save Changes
-              </button>
-            </div>
-          </form>
+    
+{/* Edit Modal */}
+{editingItem && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+    <form
+      onSubmit={saveEdit}
+      className="my-6 w-full max-w-xl space-y-5 rounded-2xl bg-white p-6 shadow-xl"
+    >
+      {/* Modal Header */}
+      <div className="flex items-center justify-between border-b pb-4">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">
+            Edit Food Item
+          </h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Update your food item details.
+          </p>
         </div>
-      )}
+
+        <button
+          type="button"
+          onClick={() => setEditingItem(null)}
+          className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+        >
+          <X size={20} />
+        </button>
+      </div>
+
+      {/* Food Image */}
+      <div>
+        <label className="mb-2 block text-sm font-semibold text-gray-700">
+          Food Image
+        </label>
+
+        <div className="flex items-center gap-4">
+          <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl bg-green-50">
+            {editingItem.image ? (
+              <img
+                src={editingItem.image}
+                alt={editingItem.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <Utensils size={28} className="text-green-600" />
+            )}
+          </div>
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+
+              if (!file) return;
+
+              if (!file.type.startsWith("image/")) {
+                alert("Please select a valid image.");
+                return;
+              }
+
+              if (file.size > 2 * 1024 * 1024) {
+                alert("Image must be smaller than 2 MB.");
+                return;
+              }
+
+              const reader = new FileReader();
+
+              reader.onload = () => {
+                setEditingItem((prev) => ({
+                  ...prev,
+                  image: reader.result,
+                }));
+              };
+
+              reader.readAsDataURL(file);
+            }}
+            className="w-full text-sm text-gray-600"
+          />
+        </div>
+      </div>
+
+      {/* Food Name */}
+      <div>
+        <label className="mb-2 block text-sm font-semibold text-gray-700">
+          Food Item Name
+        </label>
+
+        <input
+          required
+          type="text"
+          value={editingItem.name}
+          onChange={(e) =>
+            setEditingItem({
+              ...editingItem,
+              name: e.target.value,
+            })
+          }
+          className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
+        />
+      </div>
+
+      {/* Category and Price */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Category
+          </label>
+
+          <input
+            required
+            type="text"
+            value={editingItem.category}
+            onChange={(e) =>
+              setEditingItem({
+                ...editingItem,
+                category: e.target.value,
+              })
+            }
+            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
+          />
+        </div>
+
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Price (₹)
+          </label>
+
+          <input
+            required
+            type="number"
+            min="1"
+            value={editingItem.price}
+            onChange={(e) =>
+              setEditingItem({
+                ...editingItem,
+                price: e.target.value,
+              })
+            }
+            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
+          />
+        </div>
+      </div>
+
+      {/* Food Type */}
+      <div>
+        <label className="mb-2 block text-sm font-semibold text-gray-700">
+          Food Type
+        </label>
+
+        <select
+          value={editingItem.type}
+          onChange={(e) =>
+            setEditingItem({
+              ...editingItem,
+              type: e.target.value,
+            })
+          }
+          className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
+        >
+          <option value="Veg">Vegetarian</option>
+          <option value="Non-Veg">Non-Vegetarian</option>
+        </select>
+      </div>
+
+      {/* Availability */}
+      <div>
+        <label className="mb-2 block text-sm font-semibold text-gray-700">
+          Availability
+        </label>
+
+        <select
+          value={editingItem.status}
+          onChange={(e) =>
+            setEditingItem({
+              ...editingItem,
+              status: e.target.value,
+            })
+          }
+          className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
+        >
+          <option value="Available">Available</option>
+          <option value="Unavailable">Unavailable</option>
+        </select>
+      </div>
+
+      {/* Description */}
+      <div>
+        <label className="mb-2 block text-sm font-semibold text-gray-700">
+          Description
+        </label>
+
+        <textarea
+          rows={3}
+          value={editingItem.description}
+          onChange={(e) =>
+            setEditingItem({
+              ...editingItem,
+              description: e.target.value,
+            })
+          }
+          className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
+          placeholder="Describe your food item..."
+        />
+      </div>
+
+      {/* Footer Buttons */}
+      <div className="flex justify-end gap-3 border-t pt-4">
+        <button
+          type="button"
+          onClick={() => setEditingItem(null)}
+          className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          className="rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-700"
+        >
+          Save Changes
+        </button>
+      </div>
+    </form>
+  </div>
+)}
     </div>
   );
 }
