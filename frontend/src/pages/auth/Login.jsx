@@ -1,6 +1,8 @@
 
 import { useState } from "react";
+import axiosInstance from "../../api/axiosInstance";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
   UserRound,
   Store,
@@ -15,8 +17,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-
-
 export default function Login() {
   const navigate = useNavigate();
 
@@ -25,77 +25,105 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [rememberMe, setRememberMe] = useState(false);
+
   const [form, setForm] = useState({
     email: "",
     password: "",
   });
 
+  // Select account type
   const selectRole = (role) => {
     setSelectedRole(role);
     setError("");
+    setRememberMe(false);
   };
 
+  // Handle input changes
   const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
     setError("");
   };
 
- 
-const handleLogin = (e) => {
-  e.preventDefault();
-  setError("");
+  // Backend Login Integration
+  const handleLogin = async (e) => {
+    e.preventDefault();
 
-  // Log complete login form details
-  console.log("========== TIFFINBOX LOGIN DETAILS ==========");
+    if (loading) return;
 
-  console.log("Complete Form Data:", {
-    role: selectedRole,
-    email: form.email,
-    password: form.password,
-  });
-  console.log("============================================");
+    setError("");
 
-  if (!form.email.trim() || !form.password) {
-    setError("Please enter your email and password.");
-    return;
-  }
+    // Validation
+    if (!selectedRole) {
+      setError("Please select your account type.");
+      return;
+    }
 
-  if (!selectedRole) {
-    setError("Please select your account type.");
-    return;
-  }
+    if (!form.email.trim() || !form.password) {
+      setError("Please enter your email and password.");
+      return;
+    }
 
-  // Get registered user from localStorage
-  const savedUser = localStorage.getItem("tiffinbox_user");
+    try {
+      setLoading(true);
 
-  if (!savedUser) {
-    setError("No account found. Please register first.");
-    return;
-  }
+      const response = await axiosInstance.post("/auth/login", {
+        role: selectedRole,
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+        rememberMe,
+      });
 
-  const user = JSON.parse(savedUser);
+      if (response.data?.success !== true) {
+        setError(
+          response.data?.message || "Login failed. Please try again."
+        );
+        return;
+      }
 
-  if (user.email.toLowerCase() !== form.email.trim().toLowerCase()) {
-    setError("Account not found with this email.");
-    return;
-  }
+      // Store only non-sensitive user information.
+      // JWT authentication remains in the HTTP-only cookie.
+      if (response.data.user) {
+        localStorage.setItem(
+          "tiffinbox_user",
+          JSON.stringify(response.data.user)
+        );
+      }
 
-  if (user.role !== selectedRole) {
-    setError("Please select the correct account type.");
-    return;
-  }
+      // Navigate according to selected account role.
+      if (selectedRole === "customer") {
+        navigate("/user/dashboard", { replace: true });
+      } else if (selectedRole === "shop") {
+        navigate("/shop/create", { replace: true });
+      }
+    } catch (err) {
+      console.error(
+        "TiffinBox Login Error:",
+        err.response?.data || err.message
+      );
 
-  localStorage.setItem("tiffinbox_logged_in", "true");
-
-  if (user.role === "customer") {
-    navigate("/user/dashboard");
-  } else if (user.role === "shop") {
-    navigate("/shop/create");
-  }
-};
+      if (err.response) {
+        setError(
+          err.response.data?.message ||
+            "Unable to login. Please check your credentials."
+        );
+      } else if (err.request) {
+        setError(
+          "Cannot connect to the server. Please check whether the backend is running."
+        );
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-orange-50">
@@ -103,12 +131,16 @@ const handleLogin = (e) => {
 
         {/* Left Side */}
         <div className="relative hidden flex-1 flex-col justify-between overflow-hidden bg-green-800 p-12 text-white lg:flex">
+
           <div className="relative z-10">
             <div className="flex items-center gap-3">
               <div className="rounded-xl bg-white/15 p-3">
                 <ChefHat size={30} />
               </div>
-              <span className="text-3xl font-bold">TiffinBox</span>
+
+              <span className="text-3xl font-bold">
+                TiffinBox
+              </span>
             </div>
 
             <div className="mt-28 max-w-lg">
@@ -133,6 +165,7 @@ const handleLogin = (e) => {
           </div>
 
           <div className="absolute -bottom-32 -right-32 h-96 w-96 rounded-full border-[50px] border-white/10" />
+
           <div className="absolute -right-20 top-24 h-64 w-64 rounded-full bg-green-700/50 blur-2xl" />
         </div>
 
@@ -140,10 +173,12 @@ const handleLogin = (e) => {
         <div className="flex flex-1 items-center justify-center px-5 py-12 sm:px-10 lg:px-16">
           <div className="w-full max-w-md">
 
+            {/* Mobile Logo */}
             <div className="mb-8 text-center lg:hidden">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-green-700 text-white">
                 <ChefHat size={30} />
               </div>
+
               <h1 className="mt-3 text-2xl font-bold text-green-800">
                 TiffinBox
               </h1>
@@ -151,17 +186,20 @@ const handleLogin = (e) => {
 
             {!selectedRole ? (
               <>
+                {/* Account Selection */}
                 <div className="mb-8">
                   <h2 className="text-3xl font-bold text-gray-900">
                     Welcome Back!
                   </h2>
+
                   <p className="mt-2 text-sm text-gray-500">
                     Select your account type to continue.
                   </p>
                 </div>
 
                 <div className="space-y-4">
-                  {/* customer login  */}
+
+                  {/* Customer Login */}
                   <button
                     type="button"
                     onClick={() => selectRole("customer")}
@@ -175,6 +213,7 @@ const handleLogin = (e) => {
                       <h3 className="font-bold text-gray-900">
                         Customer Login
                       </h3>
+
                       <p className="mt-1 text-sm text-gray-500">
                         Explore kitchens, order food and subscriptions.
                       </p>
@@ -186,7 +225,7 @@ const handleLogin = (e) => {
                     />
                   </button>
 
-{/* shop owner login  */}
+                  {/* Shop Owner Login */}
                   <button
                     type="button"
                     onClick={() => selectRole("shop")}
@@ -200,6 +239,7 @@ const handleLogin = (e) => {
                       <h3 className="font-bold text-gray-900">
                         Cloud Kitchen Login
                       </h3>
+
                       <p className="mt-1 text-sm text-gray-500">
                         Manage your kitchen, menu and customer orders.
                       </p>
@@ -210,36 +250,38 @@ const handleLogin = (e) => {
                       className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-green-700"
                     />
                   </button>
-{/* admin login  */}
 
-{/* Admin Login */}
-<button
-  type="button"
-  onClick={() => navigate("/admin/login")}
-  className="group flex w-full items-center gap-4 rounded-2xl border-2 border-gray-200 bg-white p-5 text-left transition hover:border-green-600 hover:bg-green-50"
->
-  <div className="rounded-xl bg-blue-100 p-4 text-blue-700">
-    <ShieldCheck size={28} />
-  </div>
+                  {/* Admin Login */}
+                  <button
+                    type="button"
+                    onClick={() => navigate("/admin/login")}
+                    className="group flex w-full items-center gap-4 rounded-2xl border-2 border-gray-200 bg-white p-5 text-left transition hover:border-green-600 hover:bg-green-50"
+                  >
+                    <div className="rounded-xl bg-blue-100 p-4 text-blue-700">
+                      <ShieldCheck size={28} />
+                    </div>
 
-  <div className="flex-1">
-    <h3 className="font-bold text-gray-900">
-      Admin Login
-    </h3>
-    <p className="mt-1 text-sm text-gray-500">
-      Access the TiffinBox administration dashboard.
-    </p>
-  </div>
+                    <div className="flex-1">
+                      <h3 className="font-bold text-gray-900">
+                        Admin Login
+                      </h3>
 
-  <ArrowRight
-    size={20}
-    className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-green-700"
-  />
-</button>
+                      <p className="mt-1 text-sm text-gray-500">
+                        Access the TiffinBox administration dashboard.
+                      </p>
+                    </div>
+
+                    <ArrowRight
+                      size={20}
+                      className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-green-700"
+                    />
+                  </button>
                 </div>
 
                 {error && (
-                  <p className="mt-4 text-sm text-red-600">{error}</p>
+                  <p className="mt-4 text-sm text-red-600">
+                    {error}
+                  </p>
                 )}
 
                 <p className="mt-8 text-center text-sm text-gray-500">
@@ -254,11 +296,13 @@ const handleLogin = (e) => {
               </>
             ) : (
               <>
+                {/* Back Button */}
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedRole("");
                     setError("");
+                    setRememberMe(false);
                   }}
                   className="mb-7 flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-green-700"
                 >
@@ -266,6 +310,7 @@ const handleLogin = (e) => {
                   Change account type
                 </button>
 
+                {/* Login Heading */}
                 <div className="mb-7">
                   <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-green-100 text-green-700">
                     {selectedRole === "customer" ? (
@@ -288,7 +333,10 @@ const handleLogin = (e) => {
                   </p>
                 </div>
 
+                {/* Login Form */}
                 <form onSubmit={handleLogin} className="space-y-5">
+
+                  {/* Email */}
                   <div>
                     <label className="text-sm font-semibold text-gray-700">
                       Email Address
@@ -299,10 +347,12 @@ const handleLogin = (e) => {
                         size={18}
                         className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                       />
+
                       <input
                         type="email"
                         name="email"
                         required
+                        autoComplete="email"
                         value={form.email}
                         onChange={handleChange}
                         placeholder="Enter your email"
@@ -311,6 +361,7 @@ const handleLogin = (e) => {
                     </div>
                   </div>
 
+                  {/* Password */}
                   <div>
                     <div className="flex items-center justify-between">
                       <label className="text-sm font-semibold text-gray-700">
@@ -335,6 +386,7 @@ const handleLogin = (e) => {
                         type={showPassword ? "text" : "password"}
                         name="password"
                         required
+                        autoComplete="current-password"
                         value={form.password}
                         onChange={handleChange}
                         placeholder="Enter your password"
@@ -355,22 +407,51 @@ const handleLogin = (e) => {
                     </div>
                   </div>
 
+                  {/* Remember Me */}
+                  <div className="flex items-center justify-between">
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) =>
+                          setRememberMe(e.target.checked)
+                        }
+                        className="h-4 w-4 cursor-pointer accent-green-700"
+                      />
+
+                      <span className="text-sm text-gray-600">
+                        Remember Me
+                      </span>
+                    </label>
+
+                    <span className="text-xs text-gray-400">
+                      Keep me signed in
+                    </span>
+                  </div>
+
+                  {/* Error */}
                   {error && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                    >
                       {error}
                     </div>
                   )}
 
+                  {/* Submit */}
                   <button
                     type="submit"
-                    // disabled={loading}
+                    disabled={loading}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 py-3.5 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading ? "Signing in..." : "Login"}
+
                     {!loading && <ArrowRight size={18} />}
                   </button>
                 </form>
 
+                {/* Register Link */}
                 <p className="mt-7 text-center text-sm text-gray-500">
                   Don't have an account?{" "}
                   <Link
@@ -383,10 +464,12 @@ const handleLogin = (e) => {
               </>
             )}
 
+            {/* Footer */}
             <div className="mt-10 flex items-center justify-center gap-2 text-xs text-gray-400">
               <Utensils size={14} />
               Made for food lovers and kitchen partners
             </div>
+
           </div>
         </div>
       </div>

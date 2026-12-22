@@ -1,6 +1,14 @@
 
 import { useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import axios from "axios";
+
 import {
   LayoutDashboard,
   Store,
@@ -21,7 +29,6 @@ import {
   Utensils,
   ChevronRight,
   LogOut,
-  Search,
   Wallet,
 } from "lucide-react";
 
@@ -66,7 +73,10 @@ const navigation = [
 
 export default function CustomerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const location = useLocation();
+  const navigate = useNavigate();
 
   const pageName =
     navigation
@@ -74,9 +84,43 @@ export default function CustomerLayout() {
       .find((item) => item.path === location.pathname)?.name ||
     "Customer Portal";
 
-  const handleLogout = () => {
-    localStorage.removeItem("tiffinbox_user");
-    window.location.href = "/login";
+  // Backend Logout
+  const handleLogout = async () => {
+    if (loggingOut) return;
+
+    try {
+      setLoggingOut(true);
+
+      const response = await axios.post(
+        "http://localhost:5000/api/auth/logout",
+        {},
+        {
+          withCredentials: true,
+        }
+      );
+
+      console.log("Customer logout response:", response.data);
+
+      // Clear frontend user data after successful backend logout
+      localStorage.removeItem("tiffinbox_user");
+
+      // Redirect to login
+      navigate("/login", { replace: true });
+    } catch (error) {
+      console.error(
+        "Customer logout error:",
+        error.response?.data || error.message
+      );
+
+      // Do not silently pretend that server logout succeeded.
+      // The user can retry if the request fails.
+      alert(
+        error.response?.data?.message ||
+          "Logout failed. Please try again."
+      );
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -105,6 +149,7 @@ export default function CustomerLayout() {
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-600 text-2xl text-white">
               🍱
             </div>
+
             <div>
               <h1 className="text-xl font-extrabold text-gray-900">
                 Tiffin<span className="text-green-600">Box</span>
@@ -181,9 +226,11 @@ export default function CustomerLayout() {
               <Headphones size={19} />
               <span className="text-sm font-bold">Need Help?</span>
             </div>
+
             <p className="mt-2 text-xs leading-5 text-gray-600">
               Have a question about your order?
             </p>
+
             <Link
               to="/user/support"
               onClick={() => setSidebarOpen(false)}
@@ -193,12 +240,14 @@ export default function CustomerLayout() {
             </Link>
           </div>
 
+          {/* Logout */}
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+            disabled={loggingOut}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <LogOut size={19} />
-            Logout
+            {loggingOut ? "Logging out..." : "Logout"}
           </button>
         </div>
       </aside>
@@ -220,6 +269,7 @@ export default function CustomerLayout() {
               <h2 className="text-lg font-bold text-gray-900">
                 {pageName}
               </h2>
+
               <p className="hidden text-xs text-gray-400 sm:block">
                 Welcome to your TiffinBox account
               </p>
@@ -227,14 +277,6 @@ export default function CustomerLayout() {
           </div>
 
           <div className="flex items-center gap-3 sm:gap-5">
-            {/* <Link
-              to="/user/search"
-              className="rounded-xl p-2.5 text-gray-500 transition hover:bg-green-50 hover:text-green-600"
-              aria-label="Search"
-            >
-              <Search size={20} />
-            </Link> */}
-
             <Link
               to="/user/notifications"
               className="relative rounded-xl p-2.5 text-gray-500 transition hover:bg-green-50 hover:text-green-600"
@@ -251,8 +293,11 @@ export default function CustomerLayout() {
               <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-green-100 font-bold text-green-700">
                 <User size={21} />
               </div>
+
               <div className="hidden text-left sm:block">
-                <p className="text-sm font-bold text-gray-800">My Account</p>
+                <p className="text-sm font-bold text-gray-800">
+                  My Account
+                </p>
                 <p className="text-xs text-gray-400">Customer</p>
               </div>
             </Link>

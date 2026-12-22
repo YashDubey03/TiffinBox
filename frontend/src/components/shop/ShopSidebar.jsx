@@ -1,5 +1,6 @@
 
-import { NavLink } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Store,
@@ -18,6 +19,8 @@ import {
   IndianRupee,
 } from "lucide-react";
 
+import { logoutUser } from "../../api/authApi";
+
 const menuItems = [
   { title: "Dashboard", path: "/owner/dashboard", icon: LayoutDashboard },
   { title: "My Shop", path: "/owner/shop-profile", icon: Store },
@@ -34,6 +37,29 @@ const menuItems = [
 ];
 
 export default function ShopSidebar({ open, onClose }) {
+  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+
+    try {
+      setLoggingOut(true);
+
+      await logoutUser();
+
+      localStorage.removeItem("tiffinbox_user");
+      localStorage.removeItem("tiffinbox_token");
+
+      navigate("/owner/login", { replace: true });
+
+    } catch (error) {
+      console.error("Logout failed:", error);
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
   return (
     <>
       {open && (
@@ -118,14 +144,12 @@ export default function ShopSidebar({ open, onClose }) {
 
           <button
             type="button"
-            onClick={() => {
-              localStorage.removeItem("tiffinbox_token");
-              window.location.href = "/login";
-            }}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <LogOut size={18} />
-            Logout
+            {loggingOut ? "Logging out..." : "Logout"}
           </button>
         </div>
       </aside>
