@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Store,
@@ -13,27 +13,65 @@ import {
   CheckCircle2,
   ChefHat,
   FileCheck,
+  UserRound,
   Image as ImageIcon,
 } from "lucide-react";
 
+// ==========================================
+// INITIAL FORM DATA
+// ==========================================
+
 const initialForm = {
+  // Kitchen details
   shopName: "",
-  ownerName: "",
   shopType: "cloud-kitchen",
   description: "",
+
+  // Owner information
+  ownerName: "",
+  personalPhone: "",
+  personalEmail: "",
+  dateOfBirth: "",
+  gender: "",
+
+  // Residential address
+  personalAddressLine1: "",
+  personalAddressLine2: "",
+  personalCity: "",
+  personalState: "",
+  personalPincode: "",
+  personalCountry: "India",
+
+  // Business contact
   phone: "",
   email: "",
+
+  // Kitchen address
   address: "",
   city: "",
   state: "",
   pincode: "",
+  country: "India",
   deliveryLocations: "",
+
+  // Operating hours
   openingTime: "09:00",
   closingTime: "22:00",
+
+  // Address verification
+  addressProofType: "",
 };
+
+// ==========================================
+// COMMON INPUT STYLE
+// ==========================================
 
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-green-600 focus:ring-4 focus:ring-green-50";
+
+// ==========================================
+// REUSABLE INPUT FIELD
+// ==========================================
 
 function Field({
   label,
@@ -47,7 +85,10 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <label htmlFor={name} className="text-sm font-semibold text-gray-700">
+      <label
+        htmlFor={name}
+        className="text-sm font-semibold text-gray-700"
+      >
         {label}
         {required && <span className="text-red-500"> *</span>}
       </label>
@@ -67,7 +108,10 @@ function Field({
   );
 }
 
-// Reusable image upload component
+// ==========================================
+// REUSABLE IMAGE UPLOAD
+// ==========================================
+
 function ImageUpload({
   title,
   description,
@@ -80,6 +124,7 @@ function ImageUpload({
     <div className="space-y-3">
       <div>
         <h3 className="font-bold text-gray-900">{title}</h3>
+
         <p className="mt-1 text-xs leading-5 text-gray-500">
           {description}
         </p>
@@ -113,7 +158,7 @@ function ImageUpload({
       <input
         id={inputId}
         type="file"
-        accept="image/png,image/jpeg"
+        accept="image/png,image/jpeg,image/webp"
         onChange={onChange}
         className="hidden"
         required
@@ -128,22 +173,46 @@ function ImageUpload({
   );
 }
 
+// ==========================================
+// MAIN COMPONENT
+// ==========================================
+
 export default function ShopCreate() {
   const navigate = useNavigate();
 
+  // All normal input values
   const [form, setForm] = useState(initialForm);
 
-  // Separate image states
+  // Uploaded images
   const [licenceImage, setLicenceImage] = useState(null);
   const [kitchenImage, setKitchenImage] = useState(null);
+  const [addressProofImage, setAddressProofImage] = useState(null);
 
-  // Separate image previews
+  // Image previews
   const [licencePreview, setLicencePreview] = useState("");
   const [kitchenPreview, setKitchenPreview] = useState("");
+  const [addressProofPreview, setAddressProofPreview] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
 
-  // Handle normal input fields
+  // ==========================================
+  // CLEAN UP IMAGE PREVIEWS
+  // ==========================================
+
+  useEffect(() => {
+    return () => {
+      [licencePreview, kitchenPreview, addressProofPreview].forEach(
+        (url) => {
+          if (url) URL.revokeObjectURL(url);
+        }
+      );
+    };
+  }, [licencePreview, kitchenPreview, addressProofPreview]);
+
+  // ==========================================
+  // HANDLE NORMAL INPUT CHANGES
+  // ==========================================
+
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -153,14 +222,23 @@ export default function ShopCreate() {
     }));
   };
 
-  // Validate and handle uploaded images
+  // ==========================================
+  // HANDLE IMAGE UPLOADS
+  // ==========================================
+
   const handleImageChange = (event, imageType) => {
     const file = event.target.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      alert("Please select a valid image.");
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      alert("Only JPG, PNG and WEBP images are allowed.");
       event.target.value = "";
       return;
     }
@@ -174,105 +252,217 @@ export default function ShopCreate() {
     const previewUrl = URL.createObjectURL(file);
 
     if (imageType === "licence") {
-      if (licencePreview) URL.revokeObjectURL(licencePreview);
-
       setLicenceImage(file);
       setLicencePreview(previewUrl);
     }
 
     if (imageType === "kitchen") {
-      if (kitchenPreview) URL.revokeObjectURL(kitchenPreview);
-
       setKitchenImage(file);
       setKitchenPreview(previewUrl);
     }
+
+    if (imageType === "addressProof") {
+      setAddressProofImage(file);
+      setAddressProofPreview(previewUrl);
+    }
   };
 
-  // Handle form submission
+  // ==========================================
+  // HANDLE FORM SUBMISSION
+  // ==========================================
+
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (form.pincode.length !== 6) {
-      alert("Please enter a valid 6-digit PIN code.");
+    // Validate business phone
+    if (!/^[0-9]{10}$/.test(form.phone)) {
+      alert("Please enter a valid 10-digit business mobile number.");
       return;
     }
 
-    if (form.phone.length !== 10) {
-      alert("Please enter a valid 10-digit mobile number.");
+    // Validate personal phone
+    if (!/^[0-9]{10}$/.test(form.personalPhone)) {
+      alert("Please enter a valid 10-digit personal mobile number.");
       return;
     }
 
-    if (!licenceImage || !kitchenImage) {
-      alert("Please upload both licence and kitchen images.");
+    // Validate kitchen PIN
+    if (!/^[0-9]{6}$/.test(form.pincode)) {
+      alert("Please enter a valid 6-digit kitchen PIN code.");
+      return;
+    }
+
+    // Validate residential PIN
+    if (!/^[0-9]{6}$/.test(form.personalPincode)) {
+      alert("Please enter a valid 6-digit residential PIN code.");
+      return;
+    }
+
+    // Validate images
+    if (!licenceImage || !kitchenImage || !addressProofImage) {
+      alert("Please upload all three required images.");
       return;
     }
 
     setSubmitting(true);
 
     try {
-      // Create multipart form data
+      // ======================================
+      // CREATE COMPLETE FORM DATA
+      // ======================================
+
       const formData = new FormData();
 
-      // Append all normal form fields
+      // Append every normal input field
       Object.entries(form).forEach(([key, value]) => {
         formData.append(key, value);
       });
 
-      // Append both images separately
+      // Append all three images
       formData.append("licenceImage", licenceImage);
       formData.append("kitchenImage", kitchenImage);
+      formData.append("addressProofImage", addressProofImage);
 
-      // Complete form data for console
-      const completeFormData = Object.fromEntries(
-        formData.entries()
+      // ======================================
+      // IMAGE DETAILS FOR CONSOLE
+      // ======================================
+
+      const getImageDetails = (file) => ({
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: `${(file.size / 1024).toFixed(2)} KB`,
+        lastModified: new Date(file.lastModified).toLocaleString(),
+      });
+
+      // ======================================
+      // ORGANIZED FORM DATA
+      // ======================================
+
+      const completeFormData = {
+        kitchenDetails: {
+          shopName: form.shopName,
+          shopType: form.shopType,
+          description: form.description,
+        },
+
+        personalInformation: {
+          ownerName: form.ownerName,
+          personalPhone: form.personalPhone,
+          personalEmail: form.personalEmail,
+          dateOfBirth: form.dateOfBirth,
+          gender: form.gender,
+        },
+
+        residentialAddress: {
+          addressLine1: form.personalAddressLine1,
+          addressLine2: form.personalAddressLine2,
+          city: form.personalCity,
+          state: form.personalState,
+          pincode: form.personalPincode,
+          country: form.personalCountry,
+        },
+
+        businessContact: {
+          phone: form.phone,
+          email: form.email,
+        },
+
+        kitchenAddress: {
+          address: form.address,
+          city: form.city,
+          state: form.state,
+          pincode: form.pincode,
+          country: form.country,
+          deliveryLocations: form.deliveryLocations,
+        },
+
+        operatingHours: {
+          openingTime: form.openingTime,
+          closingTime: form.closingTime,
+        },
+
+        addressVerification: {
+          addressProofType: form.addressProofType,
+          addressProofImage: getImageDetails(addressProofImage),
+        },
+
+        documents: {
+          licenceImage: getImageDetails(licenceImage),
+          kitchenImage: getImageDetails(kitchenImage),
+        },
+      };
+
+      // ======================================
+      // CONSOLE OUTPUT
+      // ======================================
+
+      console.group(
+        "========== TIFFINBOX SHOP REGISTRATION =========="
       );
 
-      console.group("========== TIFFINBOX SHOP REGISTRATION ==========");
+      console.log("1. COMPLETE FORM DATA:", completeFormData);
 
-      console.log("Complete Form Data:", completeFormData);
+      console.log("2. ALL INPUT VALUES:", { ...form });
 
-      console.log("All Input Fields:", form);
+      console.group("3. UPLOADED IMAGES");
 
-      console.log("Licence Image:", licenceImage);
-      console.log("Kitchen Image:", kitchenImage);
+      console.log(
+        "Food Safety Licence:",
+        getImageDetails(licenceImage)
+      );
 
-      console.log("Licence Image Details:", {
-        name: licenceImage.name,
-        type: licenceImage.type,
-        size: `${(licenceImage.size / 1024).toFixed(2)} KB`,
-      });
+      console.log(
+        "Kitchen Cover Image:",
+        getImageDetails(kitchenImage)
+      );
 
-      console.log("Kitchen Image Details:", {
-        name: kitchenImage.name,
-        type: kitchenImage.type,
-        size: `${(kitchenImage.size / 1024).toFixed(2)} KB`,
-      });
+      console.log(
+        "Address Proof Image:",
+        getImageDetails(addressProofImage)
+      );
 
-      console.log("FormData Entries:");
+      console.groupEnd();
+
+      console.group("4. FORMDATA ENTRIES");
 
       for (const [key, value] of formData.entries()) {
-        console.log(key, value);
+        console.log(
+          key,
+          value instanceof File
+            ? getImageDetails(value)
+            : value
+        );
       }
 
       console.groupEnd();
 
-      // Backend API integration will be added next.
+      console.log("5. RAW FORMDATA OBJECT:", formData);
+
+      console.groupEnd();
+
+      // No backend API call yet
       alert(
-        "Kitchen details validated successfully! Check your browser console."
+        "Registration details validated successfully! Check your browser console."
       );
 
     } catch (error) {
       console.error("Shop creation error:", error);
+
       alert("Something went wrong. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
+  // ==========================================
+  // UI
+  // ==========================================
+
   return (
     <div className="min-h-screen bg-[#f7faf7]">
 
-      {/* Header */}
+      {/* HEADER */}
+
       <header className="border-b border-gray-100 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
 
@@ -307,7 +497,8 @@ export default function ShopCreate() {
 
       <main className="mx-auto max-w-7xl px-5 py-10 lg:px-8 lg:py-14">
 
-        {/* Page Heading */}
+        {/* PAGE HEADING */}
+
         <div className="mb-9 max-w-2xl">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800">
             <ChefHat size={15} />
@@ -327,13 +518,17 @@ export default function ShopCreate() {
 
         <div className="grid items-start gap-8 lg:grid-cols-[1fr_340px]">
 
-          {/* Registration Form */}
+          {/* ======================================
+              REGISTRATION FORM
+          ====================================== */}
+
           <form
             onSubmit={handleSubmit}
             className="space-y-8 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8"
           >
 
-            {/* 1. Kitchen Details */}
+            {/* 1. KITCHEN DETAILS */}
+
             <section>
               <div className="mb-6 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
@@ -360,16 +555,7 @@ export default function ShopCreate() {
                   placeholder="e.g. Maa Ki Rasoi"
                 />
 
-                <Field
-                  label="Owner Name"
-                  name="ownerName"
-                  value={form.ownerName}
-                  onChange={handleChange}
-                  placeholder="Enter owner's full name"
-                />
-
-                {/* Kitchen Type */}
-                <div className="space-y-2 sm:col-span-2">
+                <div className="space-y-2">
                   <label className="text-sm font-semibold text-gray-700">
                     Kitchen Type <span className="text-red-500">*</span>
                   </label>
@@ -416,7 +602,6 @@ export default function ShopCreate() {
                   </div>
                 </div>
 
-                {/* Description */}
                 <div className="space-y-2 sm:col-span-2">
                   <label
                     htmlFor="description"
@@ -440,12 +625,213 @@ export default function ShopCreate() {
                     {form.description.length}/500
                   </p>
                 </div>
+
               </div>
             </section>
 
             <div className="border-t border-gray-100" />
 
-            {/* 2. Contact Details */}
+            {/* 2. PERSONAL INFORMATION */}
+
+            <section>
+              <div className="mb-6 flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
+                  <UserRound size={20} />
+                </div>
+
+                <div>
+                  <h2 className="font-bold text-gray-900">
+                    Personal information
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Owner's identity and residential details
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+
+                <Field
+                  label="Owner's Full Name"
+                  name="ownerName"
+                  value={form.ownerName}
+                  onChange={handleChange}
+                  placeholder="Enter full legal name"
+                />
+
+                <Field
+                  label="Personal Mobile Number"
+                  name="personalPhone"
+                  value={form.personalPhone}
+                  onChange={handleChange}
+                  placeholder="10-digit mobile number"
+                  type="tel"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                />
+
+                <Field
+                  label="Personal Email"
+                  name="personalEmail"
+                  value={form.personalEmail}
+                  onChange={handleChange}
+                  placeholder="yourname@example.com"
+                  type="email"
+                />
+
+                <Field
+                  label="Date of Birth"
+                  name="dateOfBirth"
+                  value={form.dateOfBirth}
+                  onChange={handleChange}
+                  type="date"
+                />
+
+                <div className="space-y-2 sm:col-span-2">
+                  <label className="text-sm font-semibold text-gray-700">
+                    Gender
+                  </label>
+
+                  <select
+                    name="gender"
+                    value={form.gender}
+                    onChange={handleChange}
+                    className={inputClass}
+                  >
+                    <option value="">Select Gender</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                    <option value="prefer-not-to-say">
+                      Prefer not to say
+                    </option>
+                  </select>
+                </div>
+
+              </div>
+
+              {/* RESIDENTIAL ADDRESS */}
+
+              <div className="my-7 border-t border-gray-100" />
+
+              <h3 className="mb-4 font-bold text-gray-900">
+                Residential Address
+              </h3>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+
+                <div className="sm:col-span-2">
+                  <Field
+                    label="Address Line 1"
+                    name="personalAddressLine1"
+                    value={form.personalAddressLine1}
+                    onChange={handleChange}
+                    placeholder="House number, building, street name"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <Field
+                    label="Address Line 2"
+                    name="personalAddressLine2"
+                    value={form.personalAddressLine2}
+                    onChange={handleChange}
+                    placeholder="Area, locality, landmark"
+                    required={false}
+                  />
+                </div>
+
+                <Field
+                  label="City"
+                  name="personalCity"
+                  value={form.personalCity}
+                  onChange={handleChange}
+                  placeholder="Enter city"
+                />
+
+                <Field
+                  label="State"
+                  name="personalState"
+                  value={form.personalState}
+                  onChange={handleChange}
+                  placeholder="Enter state"
+                />
+
+                <Field
+                  label="PIN Code"
+                  name="personalPincode"
+                  value={form.personalPincode}
+                  onChange={handleChange}
+                  placeholder="6-digit PIN code"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                />
+
+                <Field
+                  label="Country"
+                  name="personalCountry"
+                  value={form.personalCountry}
+                  onChange={handleChange}
+                  placeholder="Enter country"
+                />
+
+              </div>
+
+              {/* ADDRESS VERIFICATION */}
+
+              <div className="my-7 border-t border-gray-100" />
+
+              <h3 className="mb-4 font-bold text-gray-900">
+                Address verification
+              </h3>
+
+              <div className="space-y-5">
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-gray-700">
+                    Address Proof Document
+                    <span className="text-red-500"> *</span>
+                  </label>
+
+                  <select
+                    name="addressProofType"
+                    value={form.addressProofType}
+                    onChange={handleChange}
+                    required
+                    className={inputClass}
+                  >
+                    <option value="">Select document type</option>
+                    <option value="aadhaar-card">Aadhaar Card</option>
+                    <option value="voter-id">Voter ID</option>
+                    <option value="driving-licence">Driving Licence</option>
+                    <option value="passport">Passport</option>
+                  </select>
+                </div>
+
+                <ImageUpload
+                  title="Upload Address Proof"
+                  description="Upload a clear image of your selected address proof document. Maximum 5 MB."
+                  preview={addressProofPreview}
+                  inputId="addressProofImage"
+                  icon={FileCheck}
+                  onChange={(event) =>
+                    handleImageChange(event, "addressProof")
+                  }
+                />
+
+                {addressProofImage && (
+                  <p className="text-xs text-gray-500">
+                    Selected file: {addressProofImage.name}
+                  </p>
+                )}
+
+              </div>
+            </section>
+
+            <div className="border-t border-gray-100" />
+
+            {/* 3. BUSINESS CONTACT INFORMATION */}
+
             <section>
               <div className="mb-6 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
@@ -454,17 +840,18 @@ export default function ShopCreate() {
 
                 <div>
                   <h2 className="font-bold text-gray-900">
-                    Contact information
+                    Business contact information
                   </h2>
                   <p className="text-xs text-gray-500">
-                    How customers and our team can reach you
+                    Contact details for your kitchen business
                   </p>
                 </div>
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
+
                 <Field
-                  label="Mobile Number"
+                  label="Business Mobile Number"
                   name="phone"
                   value={form.phone}
                   onChange={handleChange}
@@ -482,12 +869,14 @@ export default function ShopCreate() {
                   placeholder="kitchen@example.com"
                   type="email"
                 />
+
               </div>
             </section>
 
             <div className="border-t border-gray-100" />
 
-            {/* 3. Kitchen Location */}
+            {/* 4. KITCHEN LOCATION */}
+
             <section>
               <div className="mb-6 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
@@ -508,7 +897,7 @@ export default function ShopCreate() {
 
                 <div className="sm:col-span-2">
                   <Field
-                    label="Full Address"
+                    label="Kitchen Address"
                     name="address"
                     value={form.address}
                     onChange={handleChange}
@@ -542,14 +931,21 @@ export default function ShopCreate() {
                   pattern="[0-9]{6}"
                 />
 
-                {/* Delivery Locations */}
+                <Field
+                  label="Country"
+                  name="country"
+                  value={form.country}
+                  onChange={handleChange}
+                  placeholder="Enter country"
+                />
+
                 <div className="space-y-2 sm:col-span-2">
                   <label
                     htmlFor="deliveryLocations"
                     className="text-sm font-semibold text-gray-700"
                   >
-                    Delivery Locations{" "}
-                    <span className="text-red-500">*</span>
+                    Delivery Locations
+                    <span className="text-red-500"> *</span>
                   </label>
 
                   <textarea
@@ -567,12 +963,14 @@ export default function ShopCreate() {
                     Enter multiple delivery areas separated by commas.
                   </p>
                 </div>
+
               </div>
             </section>
 
             <div className="border-t border-gray-100" />
 
-            {/* 4. Operating Hours */}
+            {/* 5. OPERATING HOURS */}
+
             <section>
               <div className="mb-6 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
@@ -590,6 +988,7 @@ export default function ShopCreate() {
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
+
                 <Field
                   label="Opening Time"
                   name="openingTime"
@@ -605,12 +1004,14 @@ export default function ShopCreate() {
                   onChange={handleChange}
                   type="time"
                 />
+
               </div>
             </section>
 
             <div className="border-t border-gray-100" />
 
-            {/* 5. Licence Image Upload */}
+            {/* 6. FOOD SAFETY LICENCE */}
+
             <section>
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
@@ -648,7 +1049,8 @@ export default function ShopCreate() {
 
             <div className="border-t border-gray-100" />
 
-            {/* 6. Kitchen Image Upload */}
+            {/* 7. KITCHEN COVER IMAGE */}
+
             <section>
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-700">
@@ -684,8 +1086,10 @@ export default function ShopCreate() {
               )}
             </section>
 
-            {/* Submit */}
+            {/* SUBMIT */}
+
             <div className="flex flex-col gap-4 border-t border-gray-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
+
               <p className="text-xs leading-5 text-gray-500">
                 Your kitchen details and documents will be reviewed by the
                 TiffinBox admin before activation.
@@ -699,14 +1103,19 @@ export default function ShopCreate() {
                 {submitting ? "Please wait..." : "Submit for Approval"}
                 <ArrowRight size={17} />
               </button>
+
             </div>
 
           </form>
 
-          {/* Sidebar */}
+          {/* ======================================
+              SIDEBAR
+          ====================================== */}
+
           <aside className="space-y-5 lg:sticky lg:top-6">
 
             <div className="overflow-hidden rounded-2xl bg-green-800 p-6 text-white">
+
               <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-white/15">
                 <ChefHat size={25} />
               </div>
@@ -721,13 +1130,17 @@ export default function ShopCreate() {
               </p>
 
               <div className="mt-6 space-y-4">
+
                 {[
                   "Manage daily food menus",
                   "Offer monthly meal subscriptions",
                   "Track orders and earnings",
                   "Build relationships with customers",
                 ].map((item) => (
-                  <div key={item} className="flex items-center gap-3 text-sm">
+                  <div
+                    key={item}
+                    className="flex items-center gap-3 text-sm"
+                  >
                     <CheckCircle2
                       size={18}
                       className="shrink-0 text-green-300"
@@ -735,15 +1148,18 @@ export default function ShopCreate() {
                     {item}
                   </div>
                 ))}
+
               </div>
             </div>
 
             <div className="rounded-2xl border border-gray-100 bg-white p-6">
+
               <h3 className="font-bold text-gray-900">
                 What happens next?
               </h3>
 
               <div className="mt-5 space-y-5">
+
                 {[
                   [
                     "01",
@@ -767,6 +1183,7 @@ export default function ShopCreate() {
                   ],
                 ].map(([number, title, description]) => (
                   <div key={number} className="flex gap-3">
+
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-50 text-xs font-bold text-green-700">
                       {number}
                     </span>
@@ -780,18 +1197,22 @@ export default function ShopCreate() {
                         {description}
                       </p>
                     </div>
+
                   </div>
                 ))}
+
               </div>
             </div>
 
             <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-amber-900">
+
               <Mail size={18} className="mt-0.5 shrink-0" />
 
               <p className="text-xs leading-5">
                 Make sure your phone number and email are correct. We'll use
                 them for important kitchen updates.
               </p>
+
             </div>
 
           </aside>
