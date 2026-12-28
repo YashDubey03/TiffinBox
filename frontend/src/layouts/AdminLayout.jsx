@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useMemo, useState  } from "react";
 import {
   Link,
   NavLink,
@@ -7,6 +7,8 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+
+import { adminLogout } from "../api/adminLogout ";
 
 import {
   LayoutDashboard,
@@ -177,6 +179,7 @@ icon:BadgePercent,
   },
 ];
 
+
 export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -209,11 +212,25 @@ export default function AdminLayout() {
     )?.name ||
     "Admin Panel";
 
-  const handleLogout = () => {
-    localStorage.removeItem("tiffinbox_admin");
-    navigate("/admin/login");
-  };
+ const handleLogout = async () => {
+  try {
+    const response = await adminLogout();
 
+    if (response.success) {
+      localStorage.removeItem("tiffinbox_admin");
+      navigate("/admin/login", { replace: true });
+    }
+  } catch (error) {
+    console.error(
+      "Admin Logout Error:",
+      error.response?.data || error.message
+    );
+
+    // Clear local admin data even if the API fails
+    localStorage.removeItem("tiffinbox_admin");
+    navigate("/admin/login", { replace: true });
+  }
+};
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
 

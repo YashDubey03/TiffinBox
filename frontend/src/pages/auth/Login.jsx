@@ -52,6 +52,8 @@ export default function Login() {
   };
 
   // Backend Login Integration
+
+  // Backend Login Integration
   const handleLogin = async (e) => {
     e.preventDefault();
 
@@ -70,15 +72,24 @@ export default function Login() {
       return;
     }
 
+    let loginCompleted = false;
+
     try {
       setLoading(true);
 
-      const response = await axiosInstance.post("/auth/login", {
-        role: selectedRole,
-        email: form.email.trim().toLowerCase(),
-        password: form.password,
-        rememberMe,
-      });
+      // STEP 1: Login API
+      const response = await axiosInstance.post(
+        "/auth/login",
+        {
+          role: selectedRole,
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
+          rememberMe,
+        },
+        {
+          withCredentials: true,
+        }
+      );
 
       if (response.data?.success !== true) {
         setError(
@@ -87,8 +98,9 @@ export default function Login() {
         return;
       }
 
-      // Store only non-sensitive user information.
-      // JWT authentication remains in the HTTP-only cookie.
+      loginCompleted = true;
+
+      // Store non-sensitive user information
       if (response.data.user) {
         localStorage.setItem(
           "tiffinbox_user",
@@ -96,22 +108,76 @@ export default function Login() {
         );
       }
 
-      // Navigate according to selected account role.
+      // STEP 2: Customer Login
       if (selectedRole === "customer") {
         navigate("/user/dashboard", { replace: true });
-      } else if (selectedRole === "shop") {
-        navigate("/shop/create", { replace: true });
+        return;
       }
+
+      // STEP 3: Shop Owner - Check Application Status
+      if (selectedRole === "shop") {
+        const statusResponse = await axiosInstance.get(
+          "/shop/application-status",
+          {
+            withCredentials: true,
+          }
+        );
+
+        if (statusResponse.data?.success !== true) {
+          throw new Error(
+            statusResponse.data?.message ||
+            "Unable to check your shop application."
+          );
+        }
+
+        const applicationStatus = statusResponse.data.status;
+
+        console.log("Shop Application Status:", applicationStatus);
+
+        // Navigate according to application status
+        switch (applicationStatus) {
+          case "not_submitted":
+            navigate("/shop/create", { replace: true });
+            break;
+
+          case "pending":
+          case "rejected":
+          case "changes_requested":
+          case "suspended":
+            navigate("/owner/application-status", {
+              replace: true,
+            });
+            break;
+
+          case "approved":
+            navigate("/owner/dashboard", { replace: true });
+            break;
+
+          default:
+            setError(
+              "Unknown application status. Please contact support."
+            );
+        }
+
+        return;
+      }
+
     } catch (err) {
       console.error(
         "TiffinBox Login Error:",
         err.response?.data || err.message
       );
 
-      if (err.response) {
+      if (loginCompleted) {
+        setError(
+          err.response?.data?.message ||
+          err.message ||
+          "Login successful, but we could not check your application status. Please try again."
+        );
+      } else if (err.response) {
         setError(
           err.response.data?.message ||
-            "Unable to login. Please check your credentials."
+          "Unable to login. Please check your credentials."
         );
       } else if (err.request) {
         setError(
@@ -124,6 +190,7 @@ export default function Login() {
       setLoading(false);
     }
   };
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-orange-50">

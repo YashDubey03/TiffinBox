@@ -1,5 +1,7 @@
-
 import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import axiosInstance from "../../api/axiosInstance";
+
 import {
   Store,
   MapPin,
@@ -9,18 +11,19 @@ import {
   Save,
   CheckCircle2,
   FileImage,
-  Trash2,
   Upload,
   Image as ImageIcon,
 } from "lucide-react";
 
-const STORAGE_KEY = "tiffinbox_shop_profile";
+// ==========================================
+// DEFAULT PROFILE
+// ==========================================
 
-const defaultProfile = {
-  shopName: "Maa Ki Rasoi",
-  ownerName: "Kitchen Owner",
+const createDefaultProfile = () => ({
+  shopName: "",
+  ownerName: "",
   shopType: "cloud-kitchen",
-  description: "Fresh homemade meals prepared with quality ingredients.",
+  description: "",
   phone: "",
   email: "",
   address: "",
@@ -28,8 +31,8 @@ const defaultProfile = {
   state: "",
   pincode: "",
   deliveryLocations: [],
-  openingTime: "09:00",
-  closingTime: "22:00",
+  openingTime: "",
+  closingTime: "",
   kitchenImage: {
     url: "",
     publicId: "",
@@ -38,10 +41,54 @@ const defaultProfile = {
     url: "",
     publicId: "",
   },
-};
+});
+
+// ==========================================
+// COMMON INPUT STYLING
+// ==========================================
 
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 outline-none transition focus:border-green-600 focus:ring-4 focus:ring-green-50";
+
+// ==========================================
+// MAP BACKEND DATA TO FRONTEND PROFILE
+// ==========================================
+
+const mapShopToProfile = (shop) => ({
+  shopName: shop.shopName || "",
+  ownerName: shop.ownerName || "",
+  shopType: shop.shopType || "cloud-kitchen",
+  description: shop.description || "",
+
+  phone: shop.phone || "",
+  email: shop.email || "",
+
+  address: shop.address || "",
+  city: shop.city || "",
+  state: shop.state || "",
+  pincode: shop.pincode || "",
+
+  deliveryLocations: Array.isArray(shop.deliveryLocations)
+    ? shop.deliveryLocations
+    : [],
+
+  openingTime: shop.openingTime || "",
+  closingTime: shop.closingTime || "",
+
+  kitchenImage: shop.kitchenImage || {
+    url: "",
+    publicId: "",
+  },
+
+  licenceImage: shop.licenceImage || {
+    url: "",
+    publicId: "",
+  },
+});
+
+// ==========================================
+// REUSABLE PROFILE FIELD
+// ==========================================
 
 function ProfileField({
   label,
@@ -50,6 +97,7 @@ function ProfileField({
   onChange,
   type = "text",
   placeholder = "",
+  required = false,
 }) {
   return (
     <div className="space-y-2">
@@ -64,65 +112,117 @@ function ProfileField({
         id={name}
         name={name}
         type={type}
-        value={value || ""}
+        value={value ?? ""}
         onChange={onChange}
         placeholder={placeholder}
+        required={required}
         className={inputClass}
       />
     </div>
   );
 }
 
+// ==========================================
+// SHOP PROFILE COMPONENT
+// ==========================================
+
 export default function ShopProfile() {
-  const [profile, setProfile] = useState(defaultProfile);
+  const { shopId } = useParams();
+
+  // ========================================
+  // STATES
+  // ========================================
+
+  const [profile, setProfile] = useState(createDefaultProfile);
+
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const [error, setError] = useState("");
   const [newLocation, setNewLocation] = useState("");
 
+  // Image states
   const [kitchenFile, setKitchenFile] = useState(null);
   const [licenceFile, setLicenceFile] = useState(null);
 
   const [kitchenPreview, setKitchenPreview] = useState("");
   const [licencePreview, setLicencePreview] = useState("");
 
-  // Load existing profile
+  // ========================================
+  // GET SHOP PROFILE
+  // GET /api/shop/:shopId/profile
+  // ========================================
+
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+    let isMounted = true;
 
-      if (stored) {
-        const parsedData = JSON.parse(stored);
-
-        setProfile({
-          ...defaultProfile,
-          ...parsedData,
-
-          deliveryLocations: Array.isArray(
-            parsedData.deliveryLocations
-          )
-            ? parsedData.deliveryLocations
-            : [],
-
-          kitchenImage: {
-            ...defaultProfile.kitchenImage,
-            ...(typeof parsedData.kitchenImage === "string"
-              ? { url: parsedData.kitchenImage }
-              : parsedData.kitchenImage || {}),
-          },
-
-          licenceImage: {
-            ...defaultProfile.licenceImage,
-            ...(typeof parsedData.licenceImage === "string"
-              ? { url: parsedData.licenceImage }
-              : parsedData.licenceImage || {}),
-          },
-        });
+    const fetchShopProfile = async () => {
+      if (!shopId) {
+        setError("Shop ID is missing. Please open your shop profile using a valid shop ID.");
+        setLoading(false);
+        return;
       }
-    } catch (error) {
-      console.error("Could not load shop profile:", error);
-    }
-  }, []);
 
-  // Handle input changes
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await axiosInstance.get(
+          `/shop/${shopId}/profile`
+        );
+
+        if (response.data?.success === false) {
+          throw new Error(
+            response.data.message || "Unable to fetch shop profile."
+          );
+        }
+
+        const shop = response.data?.shop;
+
+        if (!shop) {
+          throw new Error("Shop details were not found in the server response.");
+        }
+
+        if (isMounted) {
+          setProfile(mapShopToProfile(shop));
+
+          // Clear previous image selections/previews
+          setKitchenFile(null);
+          setLicenceFile(null);
+          setKitchenPreview("");
+          setLicencePreview("");
+
+          console.log("SHOP PROFILE FETCHED:", shop);
+        }
+      } catch (error) {
+        console.error("FETCH SHOP PROFILE ERROR:", error);
+
+        if (isMounted) {
+          setError(
+            error.response?.data?.message ||
+              error.message ||
+              "Unable to fetch shop profile."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchShopProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [shopId]);
+
+  // ========================================
+  // HANDLE INPUT CHANGES
+  // ========================================
+
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -132,16 +232,23 @@ export default function ShopProfile() {
     }));
 
     setSaved(false);
+    setError("");
   };
 
-  // Add delivery location
+  // ========================================
+  // ADD DELIVERY LOCATION
+  // ========================================
+
   const handleAddLocation = () => {
     const location = newLocation.trim();
 
-    if (!location) return;
+    if (!location) {
+      return;
+    }
 
     const alreadyExists = profile.deliveryLocations.some(
-      (item) => item.toLowerCase() === location.toLowerCase()
+      (item) =>
+        item.toLowerCase() === location.toLowerCase()
     );
 
     if (alreadyExists) {
@@ -159,9 +266,13 @@ export default function ShopProfile() {
 
     setNewLocation("");
     setSaved(false);
+    setError("");
   };
 
-  // Remove delivery location
+  // ========================================
+  // REMOVE DELIVERY LOCATION
+  // ========================================
+
   const handleRemoveLocation = (index) => {
     setProfile((previous) => ({
       ...previous,
@@ -173,11 +284,18 @@ export default function ShopProfile() {
     setSaved(false);
   };
 
-  // Handle image selection
+  // ========================================
+  // HANDLE IMAGE SELECTION AND PREVIEW
+  // Actual upload will be connected through
+  // separate PATCH APIs.
+  // ========================================
+
   const handleImage = (event, imageType) => {
     const file = event.target.files?.[0];
 
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     if (!file.type.startsWith("image/")) {
       alert("Please select a valid image.");
@@ -197,12 +315,15 @@ export default function ShopProfile() {
       if (imageType === "kitchenImage") {
         setKitchenFile(file);
         setKitchenPreview(reader.result);
-      } else {
+      }
+
+      if (imageType === "licenceImage") {
         setLicenceFile(file);
         setLicencePreview(reader.result);
       }
 
       setSaved(false);
+      setError("");
     };
 
     reader.onerror = () => {
@@ -210,88 +331,162 @@ export default function ShopProfile() {
     };
 
     reader.readAsDataURL(file);
+
+    // Allow selecting the same file again
+    event.target.value = "";
   };
 
-  // Remove selected image
-  const handleRemoveImage = (imageType) => {
-    if (imageType === "kitchenImage") {
-      setKitchenFile(null);
-      setKitchenPreview("");
+  // ========================================
+  // PUT SHOP PROFILE
+  // PUT /api/shop/:shopId/profile
+  // ========================================
 
-      setProfile((previous) => ({
-        ...previous,
-        kitchenImage: {
-          url: "",
-          publicId: "",
-        },
-      }));
-    } else {
-      setLicenceFile(null);
-      setLicencePreview("");
 
-      setProfile((previous) => ({
-        ...previous,
-        licenceImage: {
-          url: "",
-          publicId: "",
-        },
-      }));
-    }
 
+const handleSave = async (event) => {
+  event.preventDefault();
+
+  if (!shopId) {
+    setError("Shop ID is missing.");
+    return;
+  }
+
+  try {
+    setSaving(true);
     setSaved(false);
-  };
+    setError("");
 
-  // Save profile
-  const handleSave = (event) => {
-    event.preventDefault();
+    // 1. CREATE FORM DATA
+    const formData = new FormData();
 
-    try {
-      const updatedProfile = {
-        ...profile,
+    // 2. APPEND ALL TEXT DETAILS
+    formData.append("shopName", profile.shopName.trim());
+    formData.append("ownerName", profile.ownerName.trim());
+    formData.append("shopType", profile.shopType);
+    formData.append("description", profile.description.trim());
 
-        kitchenImage: {
-          ...profile.kitchenImage,
-          url: kitchenPreview || profile.kitchenImage.url,
-        },
+    formData.append("phone", profile.phone.trim());
+    formData.append("email", profile.email.trim());
 
-        licenceImage: {
-          ...profile.licenceImage,
-          url: licencePreview || profile.licenceImage.url,
-        },
-      };
+    formData.append("address", profile.address.trim());
+    formData.append("city", profile.city.trim());
+    formData.append("state", profile.state.trim());
+    formData.append("pincode", profile.pincode.trim());
 
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(updatedProfile)
-      );
+    formData.append(
+      "deliveryLocations",
+      JSON.stringify(profile.deliveryLocations)
+    );
 
-      setProfile(updatedProfile);
+    formData.append("openingTime", profile.openingTime);
+    formData.append("closingTime", profile.closingTime);
 
-      console.log("Shop Profile Updated Successfully!");
-      console.log("Updated Shop Profile Data:", updatedProfile);
-      console.table(updatedProfile);
-
-      setSaved(true);
-
-      setKitchenFile(null);
-      setLicenceFile(null);
-
-    } catch (error) {
-      console.error("Could not save shop profile:", error);
-      alert("Unable to save. Try using smaller images.");
+    // 3. APPEND KITCHEN IMAGE
+    if (kitchenFile) {
+      formData.append("kitchenImage", kitchenFile);
     }
-  };
+
+    // 4. APPEND LICENCE IMAGE
+    if (licenceFile) {
+      formData.append("licenceImage", licenceFile);
+    }
+
+    // 5. UPDATE EVERYTHING USING ONE API
+    const response = await axiosInstance.patch(
+      `/shop/${shopId}/my-profile`,
+      formData
+    );
+
+    if (!response.data?.success) {
+      throw new Error(
+        response.data?.message || "Profile update failed."
+      );
+    }
+
+    console.log("SHOP PROFILE UPDATED:", response.data.shop);
+
+    // 6. REFRESH PROFILE DATA
+    const refreshedResponse = await axiosInstance.get(
+      `/shop/${shopId}/profile`
+    );
+
+    const updatedShop = refreshedResponse.data?.shop;
+
+    if (updatedShop) {
+      setProfile(mapShopToProfile(updatedShop));
+    }
+
+    // 7. CLEAR IMAGE SELECTIONS
+    setKitchenFile(null);
+    setLicenceFile(null);
+
+    setKitchenPreview("");
+    setLicencePreview("");
+
+    // 8. SUCCESS
+    setSaved(true);
+
+  } catch (error) {
+    console.error("UPDATE SHOP PROFILE ERROR:", error);
+
+    setError(
+      error.response?.data?.message ||
+      error.message ||
+      "Unable to update shop profile."
+    );
+
+  } finally {
+    setSaving(false);
+  }
+};
+  // IMAGE PREVIEW URLS
+
 
   const currentKitchenImage =
-    kitchenPreview || profile.kitchenImage?.url;
+    kitchenPreview || profile.kitchenImage?.url || "";
 
   const currentLicenceImage =
-    licencePreview || profile.licenceImage?.url;
+    licencePreview || profile.licenceImage?.url || "";
+
+  // LOADING SCREEN
+ 
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[300px] items-center justify-center">
+        <p className="text-sm font-medium text-gray-500">
+          Loading shop profile...
+        </p>
+      </div>
+    );
+  }
+
+ 
+  // SHOP ID MISSING
+ 
+  if (!shopId) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-extrabold text-gray-900">
+          My Shop
+        </h1>
+
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+          {error || "Shop ID is missing."}
+        </div>
+      </div>
+    );
+  }
+
+// main ui 
 
   return (
     <div className="space-y-6">
 
-      {/* Heading */}
+      
+      {/* HEADING */}
+      
+
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">
@@ -309,9 +504,22 @@ export default function ShopProfile() {
         </span>
       </div>
 
+ 
+      {/* ERROR MESSAGE */}
+
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+          {error}
+        </div>
+      )}
+
       <form onSubmit={handleSave} className="space-y-6">
 
-        {/* Kitchen Cover Image */}
+        {/* ================================== */}
+        {/* KITCHEN COVER IMAGE */}
+        {/* ================================== */}
+
         <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
 
           <div className="relative h-48 bg-gradient-to-r from-green-800 to-green-600 sm:h-56">
@@ -325,6 +533,7 @@ export default function ShopProfile() {
             ) : (
               <div className="flex h-full flex-col items-center justify-center text-white">
                 <Store size={45} />
+
                 <p className="mt-2 text-sm font-medium">
                   Add Your Kitchen Cover Image
                 </p>
@@ -338,25 +547,12 @@ export default function ShopProfile() {
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) =>
-                  handleImage(e, "kitchenImage")
+                onChange={(event) =>
+                  handleImage(event, "kitchenImage")
                 }
                 className="hidden"
               />
             </label>
-
-            {currentKitchenImage && (
-              <button
-                type="button"
-                onClick={() =>
-                  handleRemoveImage("kitchenImage")
-                }
-                className="absolute bottom-4 left-4 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-red-600 shadow-lg hover:bg-red-50"
-              >
-                <Trash2 size={16} />
-                Remove
-              </button>
-            )}
           </div>
 
           <div className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center">
@@ -376,11 +572,16 @@ export default function ShopProfile() {
                   ? "Home Kitchen"
                   : "Cloud Kitchen"}
               </p>
+
+          
             </div>
           </div>
         </section>
 
-        {/* Basic Information */}
+
+        {/* BASIC INFORMATION */}
+    
+
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
 
           <div className="mb-6 flex items-center gap-3">
@@ -392,6 +593,7 @@ export default function ShopProfile() {
               <h2 className="font-bold text-gray-900">
                 Basic Information
               </h2>
+
               <p className="text-xs text-gray-400">
                 Your kitchen's public details
               </p>
@@ -406,6 +608,7 @@ export default function ShopProfile() {
               value={profile.shopName}
               onChange={handleChange}
               placeholder="Enter shop name"
+              required
             />
 
             <ProfileField
@@ -414,6 +617,7 @@ export default function ShopProfile() {
               value={profile.ownerName}
               onChange={handleChange}
               placeholder="Enter owner name"
+              required
             />
 
             <div className="space-y-2">
@@ -430,10 +634,12 @@ export default function ShopProfile() {
                 value={profile.shopType}
                 onChange={handleChange}
                 className={inputClass}
+                required
               >
                 <option value="cloud-kitchen">
                   Cloud Kitchen
                 </option>
+
                 <option value="home-kitchen">
                   Home Kitchen
                 </option>
@@ -457,6 +663,7 @@ export default function ShopProfile() {
                 onChange={handleChange}
                 className={`${inputClass} resize-none`}
                 placeholder="Describe your kitchen..."
+                required
               />
 
               <p className="text-right text-xs text-gray-400">
@@ -464,7 +671,8 @@ export default function ShopProfile() {
               </p>
             </div>
 
-            {/* Delivery Locations */}
+            {/* DELIVERY LOCATIONS */}
+
             <div className="space-y-3 sm:col-span-2">
 
               <label className="block text-sm font-semibold text-gray-700">
@@ -475,12 +683,12 @@ export default function ShopProfile() {
                 <input
                   type="text"
                   value={newLocation}
-                  onChange={(e) =>
-                    setNewLocation(e.target.value)
+                  onChange={(event) =>
+                    setNewLocation(event.target.value)
                   }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
                       handleAddLocation();
                     }
                   }}
@@ -534,7 +742,10 @@ export default function ShopProfile() {
           </div>
         </section>
 
-        {/* Contact Details */}
+        {/* ================================== */}
+        {/* CONTACT DETAILS */}
+        {/* ================================== */}
+
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
 
           <div className="mb-6 flex items-center gap-3">
@@ -546,6 +757,7 @@ export default function ShopProfile() {
               <h2 className="font-bold text-gray-900">
                 Contact Details
               </h2>
+
               <p className="text-xs text-gray-400">
                 Your business contact information
               </p>
@@ -560,6 +772,7 @@ export default function ShopProfile() {
               value={profile.phone}
               onChange={handleChange}
               placeholder="Enter mobile number"
+              required
             />
 
             <ProfileField
@@ -569,11 +782,15 @@ export default function ShopProfile() {
               onChange={handleChange}
               type="email"
               placeholder="Enter email address"
+              required
             />
           </div>
         </section>
 
-        {/* Kitchen Address */}
+        {/* ================================== */}
+        {/* KITCHEN ADDRESS */}
+        {/* ================================== */}
+
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
 
           <div className="mb-6 flex items-center gap-3">
@@ -585,6 +802,7 @@ export default function ShopProfile() {
               <h2 className="font-bold text-gray-900">
                 Kitchen Address
               </h2>
+
               <p className="text-xs text-gray-400">
                 Your kitchen's registered location
               </p>
@@ -609,6 +827,7 @@ export default function ShopProfile() {
                 onChange={handleChange}
                 className={`${inputClass} resize-none`}
                 placeholder="House number, street, area"
+                required
               />
             </div>
 
@@ -618,6 +837,7 @@ export default function ShopProfile() {
               value={profile.city}
               onChange={handleChange}
               placeholder="City"
+              required
             />
 
             <ProfileField
@@ -626,6 +846,7 @@ export default function ShopProfile() {
               value={profile.state}
               onChange={handleChange}
               placeholder="State"
+              required
             />
 
             <ProfileField
@@ -634,11 +855,15 @@ export default function ShopProfile() {
               value={profile.pincode}
               onChange={handleChange}
               placeholder="6-digit PIN code"
+              required
             />
           </div>
         </section>
 
-        {/* Operating Hours */}
+        {/* ================================== */}
+        {/* OPERATING HOURS */}
+        {/* ================================== */}
+
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
 
           <div className="mb-6 flex items-center gap-3">
@@ -650,6 +875,7 @@ export default function ShopProfile() {
               <h2 className="font-bold text-gray-900">
                 Operating Hours
               </h2>
+
               <p className="text-xs text-gray-400">
                 Set your regular kitchen timings
               </p>
@@ -664,6 +890,7 @@ export default function ShopProfile() {
               value={profile.openingTime}
               onChange={handleChange}
               type="time"
+              required
             />
 
             <ProfileField
@@ -672,15 +899,18 @@ export default function ShopProfile() {
               value={profile.closingTime}
               onChange={handleChange}
               type="time"
+              required
             />
           </div>
         </section>
 
-        {/* Licence Image */}
+        {/* ================================== */}
+        {/* BUSINESS LICENCE IMAGE */}
+        {/* ================================== */}
+
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
 
           <div className="mb-6 flex items-center gap-3">
-
             <div className="rounded-xl bg-green-50 p-3 text-green-700">
               <FileImage size={20} />
             </div>
@@ -699,7 +929,6 @@ export default function ShopProfile() {
           <div className="rounded-2xl border-2 border-dashed border-gray-200 p-5 sm:p-7">
 
             {currentLicenceImage ? (
-
               <div className="space-y-4">
 
                 <div className="relative overflow-hidden rounded-xl bg-gray-50">
@@ -717,39 +946,28 @@ export default function ShopProfile() {
                     Licence image selected
                   </div>
 
-                  <div className="flex gap-2">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                    <Upload size={16} />
+                    Change
 
-                    <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-                      <Upload size={16} />
-                      Change
-
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) =>
-                          handleImage(e, "licenceImage")
-                        }
-                        className="hidden"
-                      />
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleRemoveImage("licenceImage")
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(event) =>
+                        handleImage(event, "licenceImage")
                       }
-                      className="flex items-center gap-2 rounded-xl bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
-                    >
-                      <Trash2 size={16} />
-                      Remove
-                    </button>
-
-                  </div>
+                      className="hidden"
+                    />
+                  </label>
                 </div>
+
+                {/* {licenceFile && (
+                  <p className="text-xs font-medium text-orange-600">
+                    New licence selected: {licenceFile.name} (upload pending)
+                  </p>
+                )} */}
               </div>
-
             ) : (
-
               <div className="flex flex-col items-center text-center">
 
                 <div className="rounded-2xl bg-green-50 p-4 text-green-700">
@@ -771,8 +989,8 @@ export default function ShopProfile() {
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={(e) =>
-                      handleImage(e, "licenceImage")
+                    onChange={(event) =>
+                      handleImage(event, "licenceImage")
                     }
                     className="hidden"
                   />
@@ -781,33 +999,46 @@ export default function ShopProfile() {
                 <p className="mt-3 text-xs text-gray-400">
                   PNG, JPG or WEBP · Maximum 2 MB
                 </p>
-
               </div>
             )}
-
           </div>
+
+          {/* <p className="mt-3 text-xs text-gray-500">
+            Image selection currently displays a preview only. Uploading the new licence will be handled through a separate API.
+          </p> */}
         </section>
 
-        {/* Save Changes */}
+        {/* ================================== */}
+        {/* IMAGE UPLOAD NOTICE */}
+        {/* ================================== */}
+
+        {/* <div className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-700">
+          <strong>Image upload:</strong> Kitchen cover and licence image changes are currently preview-only. Saving your profile will update text details, not upload these images.
+        </div> */}
+
+        {/* ================================== */}
+        {/* SAVE CHANGES */}
+        {/* ================================== */}
+
         <div className="flex flex-col justify-end gap-3 sm:flex-row">
 
           {saved && (
             <span className="flex items-center justify-center gap-2 text-sm font-semibold text-green-700">
               <CheckCircle2 size={18} />
-              Changes saved in this browser
+              Profile details saved successfully!
             </span>
           )}
 
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-7 py-3.5 text-sm font-bold text-white hover:bg-green-800"
+            disabled={saving || !shopId}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-7 py-3.5 text-sm font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Save size={18} />
-            Save Changes
+
+            {saving ? "Saving..." : "Save Changes"}
           </button>
-
         </div>
-
       </form>
     </div>
   );

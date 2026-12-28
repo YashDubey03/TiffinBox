@@ -10,6 +10,7 @@ import Login from "../pages/auth/Login";
 // register route
 import Register from "../pages/auth/Register";
 
+import ProtectedOwnerRoute from "../components/ProtectedOwnerRoute";
 
 
 // ----------------------Shop Owner Routes -------------------------------------
@@ -18,6 +19,9 @@ import Register from "../pages/auth/Register";
 // Existing Shop Creation component
 
 import ShopCreate from "../components/shop/ShopCreate";
+// application status
+import ApplicationStatus from "../pages/shop/ApplicationStatus";
+
 
 // New Shop Owner components
 import Dashboard from "../components/shop/Dashboard"; 
@@ -58,6 +62,9 @@ import AddFoodItem from "../components/shop/AddFoodItem";
 
 // earning 
 import Earnings from "../pages/shop/Earnings";
+// shop document resubmit 
+
+import ShopResubmit from "../components/shop/ShopResubmit";
 
 
 
@@ -141,6 +148,10 @@ import AdminLayout from "../layouts/AdminLayout";
 // admin login 
 
 import AdminLogin from "../pages/admin/auth/AdminLogin";
+
+// protected routes 
+
+import ProtectedAdminRoute from "./ProtectedAdminRoute";
 
 
 // admin dashboard 
@@ -228,31 +239,51 @@ export default function AppRoutes() {
     <BrowserRouter>
       <Routes>
 
-        {/* ---------------- SHOP CREATION ---------------- */}
-        <Route path="/shop/create" element={<ShopCreate />} />
+  {/* ---------------- SHOP CREATION ---------------- */}
+<Route path="/shop/create" element={<ShopCreate />} />
 
-        {/* ---------------- SHOP OWNER ROUTES ---------------- */}
-        <Route path="/owner" element={<ShopLayout />}>
-          <Route
-            index
-            element={<Navigate to="/owner/dashboard" replace />}
-          />
+{/* ---------------- APPLICATION STATUS ---------------- */}
+{/* Outside ShopLayout - No dashboard sidebar */}
+<Route
+  path="/owner/application-status"
+  element={<ApplicationStatus />}
+/>
 
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="shop-profile" element={<ShopProfile />} />
-          <Route path="categories" element={<Categories />} />
-          <Route path="menu" element={<MenuItems />} />
-          <Route path="menu/add" element={<AddFoodItem />} />
-          <Route path="daily-menu" element={<DailyMenu />} />
-          <Route path="plans" element={<MealPlans />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="subscriptions" element={<Subscriptions />} />
-          <Route path="customers" element={<Customers />} />
-          <Route path="reviews" element={<Reviews />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="earnings" element={<Earnings />} />
-        </Route>
+<Route
+  path="owner/shop/resubmit"
+  element={<ShopResubmit />}
+/>
 
+{/* ---------------- PROTECTED SHOP OWNER ROUTES ---------------- */}
+<Route element={<ProtectedOwnerRoute />}>
+  <Route path="/owner" element={<ShopLayout />}>
+
+    <Route
+      index
+      element={<Navigate to="/owner/dashboard" replace />}
+    />
+
+    <Route path="dashboard" element={<Dashboard />} />
+  <Route
+  path="shop-profile/:shopId"
+  element={<ShopProfile />}
+/>
+    <Route path="categories" element={<Categories />} />
+    <Route path="menu" element={<MenuItems />} />
+    <Route path="menu/add" element={<AddFoodItem />} />
+    <Route path="daily-menu" element={<DailyMenu />} />
+    <Route path="plans" element={<MealPlans />} />
+    <Route path="orders" element={<Orders />} />
+    <Route path="subscriptions" element={<Subscriptions />} />
+    <Route path="customers" element={<Customers />} />
+    <Route path="reviews" element={<Reviews />} />
+    <Route path="settings" element={<Settings />} />
+    <Route path="earnings" element={<Earnings />} />
+
+
+
+  </Route>
+</Route>
         {/* ---------------- CUSTOMER ROUTES ---------------- */}
         <Route path="/user" element={<CustomerLayout />}>
 
@@ -293,110 +324,109 @@ export default function AppRoutes() {
 {/* --------------------------- ADMIN ROUTES----------------- */}
 
 
-{/* Admin Login - without sidebar */}
-<Route path="/admin/login" element={<AdminLogin />} />
 
+{/* --------------------------- ADMIN ROUTES ----------------- */}
 
-<Route path="/admin" element={<AdminLayout />}>
-  <Route
-    index
-    element={<Navigate to="dashboard" replace />}
-  />
-
-
-
-// dashboard route for admin
-<Route path="dashboard" element={<AdminDashboard />} />
-
-// manage user 
-<Route path="users" element={<ManageUsers />} />
-
-// manage owner
-<Route path="owners" element={<ManageOwners />} />
-
-// user details
-
-<Route path="users/:id" element={<UserDetails />} />
-
-
-// kitchen approval
+{/* Admin Login - Public Route */}
 <Route
-  path="owners/approvals"
-  element={<KitchenApprovals />}
+  path="/admin/login"
+  element={<AdminLogin />}
 />
 
-// kitchin details
-<Route path="owners/:id" element={<AdminKitchenDetails />} />
+{/* Protected Admin Routes */}
+<Route element={<ProtectedAdminRoute />}>
+  <Route path="/admin" element={<AdminLayout />}>
 
-//  manage categories
+    <Route
+      index
+      element={<Navigate to="dashboard" replace />}
+    />
 
-<Route path="categories" element={<ManageCategories />} />
+    {/* Dashboard */}
+    <Route path="dashboard" element={<AdminDashboard />} />
 
-// admin manage food items
+    {/* Manage Users */}
+    <Route path="users" element={<ManageUsers />} />
+    <Route path="users/:id" element={<UserDetails />} />
 
-<Route path="food-items" element={<AdminManageFoodItems />} />
+    {/* Manage Owners */}
+    <Route path="owners" element={<ManageOwners />} />
+    <Route
+      path="owners/approvals"
+      element={<KitchenApprovals />}
+    />
+    <Route
+      path="owners/:id"
+      element={<AdminKitchenDetails />}
+    />
 
-// all orders 
+    {/* Manage Categories */}
+    <Route path="categories" element={<ManageCategories />} />
 
-<Route path="orders" element={<AllOrders />} />
+    {/* Manage Food Items */}
+    <Route
+      path="food-items"
+      element={<AdminManageFoodItems />}
+    />
 
-// order details 
-<Route path="orders/:id" element={<OrderDetails />} />
+    {/* Orders */}
+    <Route path="orders" element={<AllOrders />} />
+    <Route path="orders/:id" element={<OrderDetails />} />
 
-// subscription management
-<Route
-  path="subscriptions"
-  element={<SubscriptionManagement />}
-/>
+    {/* Subscriptions */}
+    <Route
+      path="subscriptions"
+      element={<SubscriptionManagement />}
+    />
 
-<Route path="refunds" element={<RefundsDisputes />} />
+    {/* Refunds */}
+    <Route path="refunds" element={<RefundsDisputes />} />
 
-// delivery management 
+    {/* Delivery */}
+    <Route path="delivery" element={<DeliveryMonitoring />} />
 
-<Route path="delivery" element={<DeliveryMonitoring />} />
+    {/* Reviews and Complaints */}
+    <Route path="reviews" element={<ReviewsComplaints />} />
 
-// reviews and complaints
-<Route path="reviews" element={<ReviewsComplaints />} />
+    {/* Payments */}
+    <Route
+      path="payments"
+      element={<PaymentsTransactions />}
+    />
 
-// payments management
+    {/* Commission */}
+    <Route
+      path="commissions"
+      element={<CommissionManagement />}
+    />
 
-<Route
-  path="payments"
-  element={<PaymentsTransactions />}
-/>
+    {/* Coupons */}
+    <Route path="coupons" element={<OffersCoupons />} />
 
+    {/* Analytics */}
+    <Route path="analytics" element={<ReportsAnalytics />} />
 
-// commission management
-<Route
-  path="commissions"
-  element={<CommissionManagement />}
-/>
+    {/* Notifications */}
+    <Route
+      path="notifications"
+      element={<NotificationsManagement />}
+    />
 
-// offers and coupons management
-<Route path="coupons" element={<OffersCoupons />} />
+    {/* Settings */}
+    <Route path="settings" element={<PlatformSettings />} />
 
-// report analysis
-<Route path="analytics" element={<ReportsAnalytics />} />
+    {/* Admin Profile */}
+    <Route path="profile" element={<AdminProfile />} />
 
-// notification management
-<Route path="notifications" element={<NotificationsManagement />} />
+    {/* Taxes */}
+    <Route path="taxes" element={<TaxInvoices />} />
 
-// platform settings management
-<Route path="settings" element={<PlatformSettings />} />
-
-// admin profile
-<Route path="profile" element={<AdminProfile />} />
-
-// tax invoices 
-<Route path="taxes" element={<TaxInvoices />} />
-
-// support tickets 
-<Route path="support" element={<SupportTickets />} />
-
-
-
+    {/* Support */}
+    <Route path="support" element={<SupportTickets />} />
 
   </Route>
+</Route>
+
 
 
 
