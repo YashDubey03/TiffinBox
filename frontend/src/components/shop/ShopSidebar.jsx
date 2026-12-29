@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
@@ -26,8 +27,9 @@ export default function ShopSidebar({ open, onClose }) {
   const navigate = useNavigate();
 
   const [loggingOut, setLoggingOut] = useState(false);
-  const [shopId, setShopId] = useState("");
-
+  const [shopId, setShopId] = useState(
+    () => localStorage.getItem("shopId") || ""
+  );
   const [shopLoading, setShopLoading] = useState(true);
 
   // ==========================================
@@ -43,10 +45,8 @@ export default function ShopSidebar({ open, onClose }) {
         setShopLoading(true);
 
         const response = await axiosInstance.get("/shop/my-shops");
-
         const data = response.data;
 
-        // Support common response formats.
         const shops =
           data?.shops ??
           data?.myShops ??
@@ -62,7 +62,6 @@ export default function ShopSidebar({ open, onClose }) {
           shop = shops;
         }
 
-        // Also support a response containing a single shop.
         shop =
           shop ||
           data?.shop ||
@@ -73,19 +72,31 @@ export default function ShopSidebar({ open, onClose }) {
           shop?._id ||
           shop?.id ||
           data?.shopId ||
+          data?.data?.shopId ||
           "";
 
         if (isMounted) {
-          setShopId(id);
+          if (id) {
+            setShopId(String(id));
+            localStorage.setItem("shopId", String(id));
+          } else {
+            setShopId("");
+            localStorage.removeItem("shopId");
+            console.error("Shop ID missing in API response:", data);
+          }
 
           console.log("Sidebar Shop ID:", id);
           console.log("Sidebar Shop Details:", shop);
         }
       } catch (error) {
-        console.error("FETCH SIDEBAR SHOP ERROR:", error);
+        console.error(
+          "FETCH SIDEBAR SHOP ERROR:",
+          error.response?.data || error
+        );
 
         if (isMounted) {
           setShopId("");
+          localStorage.removeItem("shopId");
         }
       } finally {
         if (isMounted) {
@@ -111,11 +122,12 @@ export default function ShopSidebar({ open, onClose }) {
       path: "/owner/dashboard",
       icon: LayoutDashboard,
     },
-  {
-    title: "My Shop",
-    path: shopId ? `/owner/shop-profile/${shopId}` : "#",
-    icon: Store,
-  },
+    {
+      title: "My Shop",
+      path: shopId ? `/owner/shop-profile/${shopId}` : "#",
+      icon: Store,
+      disabled: !shopId || shopLoading,
+    },
     {
       title: "Categories",
       path: "/owner/categories",
@@ -182,10 +194,16 @@ export default function ShopSidebar({ open, onClose }) {
 
       localStorage.removeItem("tiffinbox_user");
       localStorage.removeItem("tiffinbox_token");
+      localStorage.removeItem("shopId");
+
+      setShopId("");
 
       navigate("/owner/login", { replace: true });
     } catch (error) {
-      console.error("Logout failed:", error);
+      console.error(
+        "Logout failed:",
+        error.response?.data || error
+      );
     } finally {
       setLoggingOut(false);
     }
@@ -219,7 +237,6 @@ export default function ShopSidebar({ open, onClose }) {
 
         <div className="flex h-20 items-center justify-between border-b border-gray-100 px-6">
           <div className="flex items-center gap-3">
-
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-700 text-white">
               <ChefHat size={22} />
             </div>
@@ -233,7 +250,6 @@ export default function ShopSidebar({ open, onClose }) {
                 Kitchen Partner
               </p>
             </div>
-
           </div>
 
           <button
@@ -257,53 +273,46 @@ export default function ShopSidebar({ open, onClose }) {
         {/* Navigation */}
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
-
-          {menuItems.map(({ title, path, icon: Icon, disabled }) => {
-
-            return (
-              <NavLink
-                key={title}
-                to={path}
-                onClick={(event) => {
-                  if (disabled) {
-                    event.preventDefault();
-                    return;
-                  }
-
-                  onClose?.();
-                }}
-                aria-disabled={disabled}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                    disabled
-                      ? "cursor-not-allowed text-gray-300"
-                      : isActive
-                      ? "bg-green-50 text-green-800"
-                      : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
-                  }`
+          {menuItems.map(({ title, path, icon: Icon, disabled }) => (
+            <NavLink
+              key={title}
+              to={path}
+              onClick={(event) => {
+                if (disabled) {
+                  event.preventDefault();
+                  return;
                 }
-              >
-                <Icon size={19} />
 
-                {title}
+                onClose?.();
+              }}
+              aria-disabled={disabled}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                  disabled
+                    ? "cursor-not-allowed text-gray-300"
+                    : isActive
+                    ? "bg-green-50 text-green-800"
+                    : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                }`
+              }
+            >
+              <Icon size={19} />
 
-                {title === "My Shop" && shopLoading && (
-                  <span className="ml-auto text-[10px] text-gray-400">
-                    Loading...
-                  </span>
-                )}
-              </NavLink>
-            );
-          })}
+              {title}
 
+              {title === "My Shop" && shopLoading && (
+                <span className="ml-auto text-[10px] text-gray-400">
+                  Loading...
+                </span>
+              )}
+            </NavLink>
+          ))}
         </nav>
 
         {/* Shop Owner Details and Logout */}
 
         <div className="border-t border-gray-100 p-4">
-
           <div className="mb-3 flex items-center gap-3 rounded-xl bg-gray-50 p-3">
-
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 font-bold text-green-800">
               K
             </div>
@@ -317,7 +326,6 @@ export default function ShopSidebar({ open, onClose }) {
                 Partner account
               </p>
             </div>
-
           </div>
 
           {/* Logout Button */}
@@ -332,7 +340,6 @@ export default function ShopSidebar({ open, onClose }) {
 
             {loggingOut ? "Logging out..." : "Logout"}
           </button>
-
         </div>
       </aside>
     </>
