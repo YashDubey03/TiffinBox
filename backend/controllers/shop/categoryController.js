@@ -4,9 +4,14 @@ import Category from "../../models/Category.js";
 import FoodItem from "../../models/FoodItem.js";
 
 // CREATE CATEGORY
+
 export const createCategory = async (req, res) => {
   try {
-    const { name, description, displayOrder, isActive } = req.body;
+    const {
+      name,
+      description = "",
+      isActive = true,
+    } = req.body;
 
     if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
@@ -15,12 +20,25 @@ export const createCategory = async (req, res) => {
       });
     }
 
+    if (typeof description !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Description must be a string",
+      });
+    }
+
+    if (typeof isActive !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category status",
+      });
+    }
+
     const category = await Category.create({
       shopId: req.shop._id,
       name: name.trim(),
-      description: description || "",
-      displayOrder: displayOrder ?? 0,
-      isActive: isActive ?? true,
+      description: description.trim(),
+      isActive,
     });
 
     return res.status(201).json({
@@ -28,6 +46,7 @@ export const createCategory = async (req, res) => {
       message: "Category created successfully",
       category,
     });
+
   } catch (error) {
     if (error.code === 11000) {
       return res.status(409).json({
@@ -46,14 +65,17 @@ export const createCategory = async (req, res) => {
 };
 
 // GET ALL CATEGORIES
+
 export const getAllCategories = async (req, res) => {
   try {
     const { isActive, search } = req.query;
 
     const filter = {
       shopId: req.shop._id,
+      isDeleted: false,
     };
 
+    // STATUS FILTER
     if (isActive !== undefined) {
       if (!["true", "false"].includes(isActive)) {
         return res.status(400).json({
@@ -65,23 +87,31 @@ export const getAllCategories = async (req, res) => {
       filter.isActive = isActive === "true";
     }
 
+    // SEARCH FILTER
     if (search?.trim()) {
+      const escapedSearch = search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
       filter.name = {
-        $regex: search.trim(),
+        $regex: escapedSearch,
         $options: "i",
       };
     }
 
+    // FETCH CATEGORIES
     const categories = await Category.find(filter)
       .sort({ displayOrder: 1, createdAt: -1 })
       .lean();
 
+    // COUNT FOOD ITEMS
     const counts = await FoodItem.aggregate([
       {
         $match: {
           shopId: new mongoose.Types.ObjectId(
             req.shop._id
           ),
+          isDeleted: false,
         },
       },
       {
@@ -99,6 +129,7 @@ export const getAllCategories = async (req, res) => {
       ])
     );
 
+    // ATTACH FOOD ITEM COUNTS
     const result = categories.map((category) => ({
       ...category,
       foodItemCount:
@@ -110,6 +141,7 @@ export const getAllCategories = async (req, res) => {
       count: result.length,
       categories: result,
     });
+
   } catch (error) {
     console.error("Get Categories:", error);
 
@@ -147,7 +179,9 @@ export const getSingleCategory = async (req, res) => {
     const foodItems = await FoodItem.find({
       categoryId,
       shopId: req.shop._id,
-    }).sort({ createdAt: -1 });
+    })
+      .sort({ createdAt: -1 })
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -157,6 +191,7 @@ export const getSingleCategory = async (req, res) => {
         foodItemCount: foodItems.length,
       },
     });
+
   } catch (error) {
     console.error("Get Single Category:", error);
 
@@ -204,13 +239,20 @@ export const updateCategory = async (req, res) => {
     }
 
     if (description !== undefined) {
-      category.description = description;
+      if (typeof description !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Description must be a string",
+        });
+      }
+
+      category.description = description.trim();
     }
 
     if (displayOrder !== undefined) {
       const order = Number(displayOrder);
 
-      if (!Number.isFinite(order) || order < 0) {
+      if (!Number.isInteger(order) || order < 0) {
         return res.status(400).json({
           success: false,
           message: "Invalid display order",
@@ -238,6 +280,7 @@ export const updateCategory = async (req, res) => {
       message: "Category updated successfully",
       category,
     });
+
   } catch (error) {
     if (error.code === 11000) {
       return res.status(409).json({
@@ -255,8 +298,95 @@ export const updateCategory = async (req, res) => {
   }
 };
 
+
 // DELETE CATEGORY AND ITS FOOD ITEMS
+
 export const deleteCategory = async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { categoryId } = req.params;
+
+    // Validate category ID
+    if (!mongoose.isValidObjectId(categoryId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid category ID",
+      });
+    }
+
+    let deletedFoodItems = 0;
+    let deletedCategory = null;
+
+    // Execute both deletions in one transaction
+    await session.withTransaction(async () => {
+      // Find category belonging to the logged-in shop
+      const category = await Category.findOne({
+        _id: categoryId,
+        shopId: req.shop._id,
+      }).session(session);
+
+      if (!category) {
+        const error = new Error("Category not found");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      // Permanently delete associated food items
+      const foodResult = await FoodItem.deleteMany(
+        {
+          categoryId: category._id,
+          shopId: req.shop._id,
+        },
+        { session }
+      );
+
+      deletedFoodItems = foodResult.deletedCount;
+
+      // Permanently delete category
+      deletedCategory = await Category.findOneAndDelete(
+        {
+          _id: category._id,
+          shopId: req.shop._id,
+        },
+        { session }
+      );
+
+      if (!deletedCategory) {
+        throw new Error("Failed to delete category");
+      }
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Category and associated food items permanently deleted",
+      deletedCategory: {
+        id: deletedCategory._id,
+        name: deletedCategory.name,
+      },
+      deletedFoodItems,
+    });
+
+  } catch (error) {
+    console.error("Delete Category Error:", error);
+
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to permanently delete category",
+    });
+
+  } finally {
+    await session.endSession();
+  }
+};
+
+
+
+
+// toggle allows the shop owner to activate/deactivate a category
+
+// TOGGLE CATEGORY STATUS
+export const toggleCategoryStatus = async (req, res) => {
   try {
     const { categoryId } = req.params;
 
@@ -279,49 +409,24 @@ export const deleteCategory = async (req, res) => {
       });
     }
 
-    const items = await FoodItem.find({
-      categoryId,
-      shopId: req.shop._id,
-    }).select("image.publicId");
+    category.isActive = !category.isActive;
 
-    // Remove Cloudinary images before deleting records.
-    const { default: cloudinary } = await import(
-      "../../config/cloudinary.js"
-    );
-
-    for (const item of items) {
-      if (item.image?.publicId) {
-        try {
-          await cloudinary.uploader.destroy(
-            item.image.publicId
-          );
-        } catch (imageError) {
-          console.error("Image deletion failed:", imageError);
-        }
-      }
-    }
-
-    await FoodItem.deleteMany({
-      categoryId,
-      shopId: req.shop._id,
-    });
-
-    await Category.deleteOne({
-      _id: categoryId,
-      shopId: req.shop._id,
-    });
+    await category.save();
 
     return res.status(200).json({
       success: true,
-      message: "Category and associated food items deleted",
-      deletedFoodItems: items.length,
+      message: `Category ${
+        category.isActive ? "activated" : "deactivated"
+      } successfully`,
+      category,
     });
+
   } catch (error) {
-    console.error("Delete Category:", error);
+    console.error("Toggle Category Status:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to delete category",
+      message: "Failed to update category status",
     });
   }
 };

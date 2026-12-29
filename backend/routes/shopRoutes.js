@@ -72,6 +72,8 @@ uploadShopProfileImages ,
   updateMyShopProfile
 );
 
+// ---------------------category routes --------------------------------
+
 
 // createCategory
 router.post(
@@ -115,6 +117,17 @@ router.delete(
   requireApprovedShop,
   deleteCategory
 );
+
+
+
+
+
+
+
+
+
+
+
 
 // createFoodItem
 router.post(

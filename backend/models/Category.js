@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 
 const categorySchema = new mongoose.Schema(
   {
+    // SHOP REFERENCE
     shopId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Shop",
@@ -10,6 +11,7 @@ const categorySchema = new mongoose.Schema(
       index: true,
     },
 
+    // CATEGORY NAME
     name: {
       type: String,
       required: [true, "Category name is required"],
@@ -17,6 +19,14 @@ const categorySchema = new mongoose.Schema(
       maxlength: 50,
     },
 
+    // NORMALIZED NAME FOR DUPLICATE CHECK
+    normalizedName: {
+      type: String,
+      required: true,
+      select: false,
+    },
+
+    // DESCRIPTION
     description: {
       type: String,
       trim: true,
@@ -24,23 +34,38 @@ const categorySchema = new mongoose.Schema(
       default: "",
     },
 
+    // DISPLAY ORDER
     displayOrder: {
       type: Number,
       default: 0,
       min: 0,
     },
 
+    // CATEGORY STATUS
     isActive: {
       type: Boolean,
       default: true,
+    },
+
+    // SOFT DELETE
+    isDeleted: {
+      type: Boolean,
+      default: false,
     },
   },
   { timestamps: true }
 );
 
-// Prevent duplicate category names within the same shop.
+// GENERATE NORMALIZED NAME
+categorySchema.pre("validate", function () {
+  if (this.name) {
+    this.normalizedName = this.name.trim().toLowerCase();
+  }
+});
+
+// UNIQUE CATEGORY PER SHOP
 categorySchema.index(
-  { shopId: 1, name: 1 },
+  { shopId: 1, normalizedName: 1 },
   { unique: true }
 );
 
