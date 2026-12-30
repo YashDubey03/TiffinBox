@@ -62,6 +62,7 @@ const meals = [
   { name: "Mini Veg Thali", orders: 31, revenue: "₹2,790", percent: 45 },
 ];
 
+const shopId = localStorage.getItem("shopId");
 function StatCard({ item }) {
   const Icon = item.icon;
 
@@ -187,12 +188,13 @@ export default function Dashboard() {
               <span className="text-gray-500">Closing time</span>
               <span className="font-semibold text-gray-800">10:00 PM</span>
             </div>
-            <Link
-              to="/owner/shop-profile"
-              className="block rounded-xl border border-green-700 py-3 text-center text-sm font-bold text-green-700 hover:bg-green-50"
-            >
-              View Shop Profile
-            </Link>
+<Link
+  to={`/owner/shop-profile/${shopId}`}
+  className="block rounded-xl border border-green-700 py-3 text-center text-sm font-bold text-green-700 hover:bg-green-50"
+>
+  View Shop Profile
+</Link>
+
           </div>
         </div>
       </section>
