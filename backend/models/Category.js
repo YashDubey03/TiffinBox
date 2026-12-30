@@ -46,14 +46,10 @@ const categorySchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-
-    // SOFT DELETE
-    isDeleted: {
-      type: Boolean,
-      default: false,
-    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+  }
 );
 
 // GENERATE NORMALIZED NAME

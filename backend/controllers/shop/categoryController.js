@@ -72,7 +72,7 @@ export const getAllCategories = async (req, res) => {
 
     const filter = {
       shopId: req.shop._id,
-      isDeleted: false,
+      
     };
 
     // STATUS FILTER
@@ -111,7 +111,7 @@ export const getAllCategories = async (req, res) => {
           shopId: new mongoose.Types.ObjectId(
             req.shop._id
           ),
-          isDeleted: false,
+         
         },
       },
       {

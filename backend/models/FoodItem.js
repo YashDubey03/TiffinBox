@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 
 const foodItemSchema = new mongoose.Schema(
   {
+    // Shop reference
     shopId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Shop",
@@ -10,12 +11,14 @@ const foodItemSchema = new mongoose.Schema(
       index: true,
     },
 
+    // Category reference
     categoryId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Category",
       required: true,
     },
 
+    // Food details
     name: {
       type: String,
       required: true,
@@ -30,6 +33,7 @@ const foodItemSchema = new mongoose.Schema(
       maxlength: 500,
     },
 
+    // Cloudinary image
     image: {
       url: {
         type: String,
@@ -41,42 +45,22 @@ const foodItemSchema = new mongoose.Schema(
       },
     },
 
+    // Only Veg and Non-Veg
     foodType: {
       type: String,
-      enum: ["veg", "non-veg", "egg"],
+      enum: ["veg", "non-veg"],
       required: true,
     },
 
+    // Food price
     price: {
       type: Number,
       required: true,
-      min: 0,
-    },
-
-    discountedPrice: {
-      type: Number,
-      default: null,
-      min: 0,
-      validate: {
-        validator: function (value) {
-          return value === null || value < this.price;
-        },
-        message: "Discounted price must be less than original price",
-      },
-    },
-
-    preparationTime: {
-      type: Number,
-      default: 30,
       min: 1,
     },
 
+    // Food availability
     isAvailable: {
-      type: Boolean,
-      default: true,
-    },
-
-    isActive: {
       type: Boolean,
       default: true,
     },
@@ -90,14 +74,7 @@ const foodItemSchema = new mongoose.Schema(
 foodItemSchema.index({ shopId: 1, categoryId: 1 });
 foodItemSchema.index({ shopId: 1, name: 1 });
 
-// Virtual: Discount status
-foodItemSchema.virtual("hasDiscount").get(function () {
-  return (
-    this.discountedPrice !== null &&
-    this.discountedPrice < this.price
-  );
-});
-
+// Model
 const FoodItem = mongoose.model("FoodItem", foodItemSchema);
 
 export default FoodItem;
