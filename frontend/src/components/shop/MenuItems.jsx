@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -12,85 +11,112 @@ import {
   Eye,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-
-const initialFoodItems = [
-  {
-    id: 1,
-    name: "Paneer Butter Masala",
-    category: "North Indian",
-    price: 180,
-    foodType: "veg",
-    isAvailable: true,
-    description: "Paneer cooked in rich tomato and butter gravy.",
-    image: "",
-  },
-  {
-    id: 2,
-    name: "Dal Tadka",
-    category: "North Indian",
-    price: 120,
-    foodType: "veg",
-    isAvailable: true,
-    description: "Yellow dal tempered with Indian spices.",
-    image: "",
-  },
-  {
-    id: 3,
-    name: "Masala Dosa",
-    category: "South Indian",
-    price: 90,
-    foodType: "veg",
-    isAvailable: true,
-    description: "Crispy dosa served with potato masala.",
-    image: "",
-  },
-  {
-    id: 4,
-    name: "Chicken Thali",
-    category: "Non-Veg Meals",
-    price: 220,
-    foodType: "non-veg",
-    isAvailable: false,
-    description: "Chicken curry served with rice and chapati.",
-    image: "",
-  },
-  {
-    id: 5,
-    name: "Veg Thali",
-    category: "Healthy Meals",
-    price: 150,
-    foodType: "veg",
-    isAvailable: true,
-    description: "Complete vegetarian meal with rice, dal and roti.",
-    image: "",
-  },
-];
+import api from "../../api/axiosInstance";
 
 export default function MenuItems() {
   const navigate = useNavigate();
 
-  const [foodItems, setFoodItems] = useState(initialFoodItems);
+  const shopId = localStorage.getItem("shopId");
+
+  const [foodItems, setFoodItems] = useState([]);
+  const [categories, setCategories] = useState([]);
+
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [editingItem, setEditingItem] = useState(null);
 
-  // Categories
-  const categories = [
-    "All",
-    ...new Set(foodItems.map((item) => item.category)),
-  ];
+  const [editingItem, setEditingItem] = useState(null);
+  const [editImage, setEditImage] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
+
+  const [error, setError] = useState("");
+
+  // Get category name from populated categoryId
+  const getCategoryName = (item) => {
+    return item.categoryId?.name || "Uncategorized";
+  };
+
+  // Fetch food items
+  const fetchFoodItems = useCallback(async () => {
+    if (!shopId) {
+      setError("Shop ID not found. Please log in again.");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setError("");
+
+      const response = await api.get(
+        `/shop/${shopId}/food-items`
+      );
+
+      const items = response.data.foodItems || [];
+
+      setFoodItems(items);
+
+      console.log("Food Items Loaded:", items);
+    } catch (err) {
+      console.error("Fetch Food Items Error:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Unable to fetch food items."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [shopId]);
+
+  // Fetch categories for editing and filtering
+  const fetchCategories = useCallback(async () => {
+    if (!shopId) return;
+
+    try {
+      const response = await api.get(
+        `/shop/${shopId}/categories`
+      );
+
+      const categoryList =
+        response.data.categories ||
+        response.data.data?.categories ||
+        [];
+
+      setCategories(categoryList);
+    } catch (err) {
+      console.error("Fetch Categories Error:", err);
+    }
+  }, [shopId]);
+
+  useEffect(() => {
+    fetchFoodItems();
+    fetchCategories();
+  }, [fetchFoodItems, fetchCategories]);
+
+  // Category dropdown options
+  const categoryOptions = useMemo(() => {
+    const names = [
+      ...categories.map((category) => category.name),
+      ...foodItems.map((item) => getCategoryName(item)),
+    ];
+
+    return ["All", ...new Set(names)];
+  }, [categories, foodItems]);
 
   // Filter food items
   const filteredItems = useMemo(() => {
     return foodItems.filter((item) => {
       const matchesSearch = item.name
-        .toLowerCase()
+        ?.toLowerCase()
         .includes(search.toLowerCase());
 
       const matchesCategory =
         categoryFilter === "All" ||
-        item.category === categoryFilter;
+        getCategoryName(item) === categoryFilter;
 
       const matchesStatus =
         statusFilter === "All" ||
@@ -114,65 +140,106 @@ export default function MenuItems() {
   const unavailableCount =
     foodItems.length - availableCount;
 
-  // Toggle availability
-  const toggleAvailability = (id) => {
-    setFoodItems((previous) =>
-      previous.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              isAvailable: !item.isAvailable,
-            }
-          : item
-      )
+  // Find category by name
+  const findExistingCategory = (name) => {
+    const normalizedName = name.trim().toLowerCase();
+
+    return categories.find(
+      (category) =>
+        category.name.trim().toLowerCase() === normalizedName
     );
   };
 
-  // Delete food item
-  const deleteItem = (id) => {
-    if (
-      !window.confirm(
-        "Are you sure you want to delete this food item?"
-      )
-    ) {
-      return;
-    }
+  // Toggle availability through backend
+  const toggleAvailability = async (foodId) => {
+    if (!shopId) return;
 
-    setFoodItems((previous) =>
-      previous.filter((item) => item.id !== id)
-    );
+    try {
+      setTogglingId(foodId);
+      setError("");
+
+      const response = await api.patch(
+        `/shop/${shopId}/food-items/${foodId}/availability`
+      );
+
+      console.log("Availability Updated:", response.data);
+
+      setFoodItems((previous) =>
+        previous.map((item) =>
+          item._id === foodId
+            ? {
+                ...item,
+                isAvailable:
+                  response.data.foodItem.isAvailable,
+              }
+            : item
+        )
+      );
+    } catch (err) {
+      console.error("Toggle Availability Error:", err);
+
+      alert(
+        err.response?.data?.message ||
+          "Unable to update food availability."
+      );
+    } finally {
+      setTogglingId(null);
+    }
   };
 
-  // Save edited food item
-  const saveEdit = (e) => {
-    e.preventDefault();
-
-    if (
-      !editingItem.name.trim() ||
-      !editingItem.category.trim() ||
-      !editingItem.price ||
-      Number(editingItem.price) <= 0
-    ) {
-      alert("Please enter valid food details.");
-      return;
-    }
-
-    const updatedItem = {
-      ...editingItem,
-      price: Number(editingItem.price),
-    };
-
-    setFoodItems((previous) =>
-      previous.map((item) =>
-        item.id === editingItem.id
-          ? updatedItem
-          : item
-      )
+  // Permanently delete food item
+  const deleteItem = async (foodId) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to permanently delete this food item?"
     );
 
-    console.log("Updated Food Item:", updatedItem);
+    if (!confirmed) return;
 
-    setEditingItem(null);
+    try {
+      setDeletingId(foodId);
+      setError("");
+
+      const response = await api.delete(
+        `/shop/${shopId}/food-items/${foodId}`
+      );
+
+      console.log("Food Item Deleted:", response.data);
+
+      setFoodItems((previous) =>
+        previous.filter((item) => item._id !== foodId)
+      );
+
+      if (editingItem?._id === foodId) {
+        setEditingItem(null);
+      }
+    } catch (err) {
+      console.error("Delete Food Item Error:", err);
+
+      alert(
+        err.response?.data?.message ||
+          "Unable to delete food item."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // Open edit modal
+  const openEditModal = (item) => {
+    setEditingItem({
+      _id: item._id,
+      name: item.name || "",
+      category: getCategoryName(item),
+      categoryId: item.categoryId?._id || "",
+      price: item.price ?? "",
+      foodType: item.foodType || "veg",
+      isAvailable: item.isAvailable,
+      description: item.description || "",
+      imageUrl: item.image?.url || "",
+    });
+
+    setEditImage(null);
+    setError("");
   };
 
   // Update edit form
@@ -183,9 +250,105 @@ export default function MenuItems() {
     }));
   };
 
+  // Save edited food item
+  const saveEdit = async (event) => {
+    event.preventDefault();
+
+    if (!editingItem || !shopId) return;
+
+    if (!editingItem.name.trim()) {
+      alert("Food item name is required.");
+      return;
+    }
+
+    if (!editingItem.category.trim()) {
+      alert("Category name is required.");
+      return;
+    }
+
+    if (
+      !editingItem.price ||
+      Number(editingItem.price) < 1
+    ) {
+      alert("Enter a valid price of at least ₹1.");
+      return;
+    }
+
+    if (editingItem.description.length > 500) {
+      alert("Description cannot exceed 500 characters.");
+      return;
+    }
+
+    try {
+      setSavingEdit(true);
+
+      const formData = new FormData();
+
+      formData.append("name", editingItem.name.trim());
+      formData.append(
+        "description",
+        editingItem.description.trim()
+      );
+      formData.append("price", Number(editingItem.price));
+      formData.append("foodType", editingItem.foodType);
+      formData.append(
+        "isAvailable",
+        String(editingItem.isAvailable)
+      );
+
+      // Match an existing category by name.
+      // Otherwise, backend will find or create it by categoryName.
+      const existingCategory = findExistingCategory(
+        editingItem.category
+      );
+
+      if (existingCategory) {
+        if (!existingCategory.isActive) {
+          alert(
+            "This category is inactive. Activate it before assigning food."
+          );
+          return;
+        }
+
+        formData.append("categoryId", existingCategory._id);
+      } else {
+        formData.append(
+          "categoryName",
+          editingItem.category.trim()
+        );
+      }
+
+      // Only send image if user selected a replacement
+      if (editImage) {
+        formData.append("image", editImage);
+      }
+
+      const response = await api.put(
+        `/shop/${shopId}/food-items/${editingItem._id}`,
+        formData
+      );
+
+      console.log("Food Item Updated:", response.data);
+
+      setEditingItem(null);
+      setEditImage(null);
+
+      await fetchFoodItems();
+      await fetchCategories();
+    } catch (err) {
+      console.error("Update Food Item Error:", err);
+
+      alert(
+        err.response?.data?.message ||
+          "Unable to update food item."
+      );
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -207,9 +370,15 @@ export default function MenuItems() {
         </button>
       </div>
 
+      {/* Error */}
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
       {/* Stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-
         <StatCard
           title="Total Food Items"
           value={foodItems.length}
@@ -230,14 +399,11 @@ export default function MenuItems() {
           icon={<Eye size={22} />}
           color="orange"
         />
-
       </div>
 
       {/* Filters */}
       <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-
         <div className="flex flex-col gap-4 lg:flex-row">
-
           {/* Search */}
           <div className="relative flex-1">
             <Search
@@ -256,7 +422,6 @@ export default function MenuItems() {
 
           {/* Category and Status Filters */}
           <div className="flex flex-col gap-3 sm:flex-row">
-
             <select
               value={categoryFilter}
               onChange={(e) =>
@@ -264,7 +429,7 @@ export default function MenuItems() {
               }
               className="rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
             >
-              {categories.map((category) => (
+              {categoryOptions.map((category) => (
                 <option key={category} value={category}>
                   {category === "All"
                     ? "All Categories"
@@ -284,14 +449,12 @@ export default function MenuItems() {
               <option value="Available">Available</option>
               <option value="Unavailable">Unavailable</option>
             </select>
-
           </div>
         </div>
       </div>
 
       {/* Food Items Table */}
       <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
-
         <div className="border-b border-gray-100 p-5">
           <h2 className="font-semibold text-gray-900">
             All Food Items
@@ -302,204 +465,192 @@ export default function MenuItems() {
           </p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
+        {loading ? (
+          <div className="py-16 text-center text-sm text-gray-500">
+            Loading food items...
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[850px] text-left">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+                <tr>
+                  <th className="px-6 py-4 font-semibold">
+                    Food Item
+                  </th>
 
-            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-              <tr>
-                <th className="px-6 py-4 font-semibold">
-                  Food Item
-                </th>
+                  <th className="px-6 py-4 font-semibold">
+                    Category
+                  </th>
 
-                <th className="px-6 py-4 font-semibold">
-                  Category
-                </th>
+                  <th className="px-6 py-4 font-semibold">
+                    Price
+                  </th>
 
-                <th className="px-6 py-4 font-semibold">
-                  Price
-                </th>
+                  <th className="px-6 py-4 font-semibold">
+                    Food Type
+                  </th>
 
-                <th className="px-6 py-4 font-semibold">
-                  Food Type
-                </th>
+                  <th className="px-6 py-4 font-semibold">
+                    Availability
+                  </th>
 
-                <th className="px-6 py-4 font-semibold">
-                  Availability
-                </th>
+                  <th className="px-6 py-4 text-right font-semibold">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
 
-                <th className="px-6 py-4 text-right font-semibold">
-                  Actions
-                </th>
-              </tr>
-            </thead>
+              <tbody className="divide-y divide-gray-100">
+                {filteredItems.map((item) => (
+                  <tr
+                    key={item._id}
+                    className="transition hover:bg-gray-50"
+                  >
+                    {/* Food Item */}
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-green-50 text-green-600">
+                          {item.image?.url ? (
+                            <img
+                              src={item.image.url}
+                              alt={item.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Utensils size={20} />
+                          )}
+                        </div>
 
-            <tbody className="divide-y divide-gray-100">
+                        <div>
+                          <p className="font-semibold text-gray-800">
+                            {item.name}
+                          </p>
 
-              {filteredItems.map((item) => (
-                <tr
-                  key={item.id}
-                  className="transition hover:bg-gray-50"
-                >
-
-                  {/* Food Item */}
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-
-                      <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-green-50 text-green-600">
-
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <Utensils size={20} />
-                        )}
-
+                          <p className="mt-1 max-w-[220px] truncate text-xs text-gray-400">
+                            {item.description}
+                          </p>
+                        </div>
                       </div>
+                    </td>
 
-                      <div>
-                        <p className="font-semibold text-gray-800">
-                          {item.name}
-                        </p>
+                    {/* Category */}
+                    <td className="px-6 py-4 text-sm text-gray-600">
+                      {getCategoryName(item)}
+                    </td>
 
-                        <p className="mt-1 max-w-[220px] truncate text-xs text-gray-400">
-                          {item.description}
-                        </p>
+                    {/* Price */}
+                    <td className="px-6 py-4">
+                      <div className="flex items-center font-semibold text-gray-800">
+                        <IndianRupee size={14} />
+                        {item.price}
                       </div>
+                    </td>
 
-                    </div>
-                  </td>
-
-                  {/* Category */}
-                  <td className="px-6 py-4 text-sm text-gray-600">
-                    {item.category}
-                  </td>
-
-                  {/* Price */}
-                  <td className="px-6 py-4">
-                    <div className="flex items-center font-semibold text-gray-800">
-                      <IndianRupee size={14} />
-                      {item.price}
-                    </div>
-                  </td>
-
-                  {/* Food Type */}
-                  <td className="px-6 py-4">
-
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                        item.foodType === "veg"
-                          ? "bg-green-50 text-green-700"
-                          : "bg-red-50 text-red-700"
-                      }`}
-                    >
-
+                    {/* Food Type */}
+                    <td className="px-6 py-4">
                       <span
-                        className={`h-2 w-2 rounded-full ${
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                           item.foodType === "veg"
-                            ? "bg-green-600"
-                            : "bg-red-600"
+                            ? "bg-green-50 text-green-700"
+                            : "bg-red-50 text-red-700"
                         }`}
+                      >
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            item.foodType === "veg"
+                              ? "bg-green-600"
+                              : "bg-red-600"
+                          }`}
+                        />
+
+                        {item.foodType === "veg"
+                          ? "Veg"
+                          : "Non-Veg"}
+                      </span>
+                    </td>
+
+                    {/* Availability */}
+                    <td className="px-6 py-4">
+                      <button
+                        disabled={togglingId === item._id}
+                        onClick={() =>
+                          toggleAvailability(item._id)
+                        }
+                        className={`rounded-full px-3 py-1 text-xs font-semibold disabled:opacity-50 ${
+                          item.isAvailable
+                            ? "bg-green-50 text-green-700"
+                            : "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {togglingId === item._id
+                          ? "Updating..."
+                          : item.isAvailable
+                            ? "Available"
+                            : "Unavailable"}
+                      </button>
+                    </td>
+
+                    {/* Actions */}
+                    <td className="px-6 py-4">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => openEditModal(item)}
+                          title="Edit food item"
+                          className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
+                        >
+                          <Pencil size={17} />
+                        </button>
+
+                        <button
+                          disabled={deletingId === item._id}
+                          onClick={() => deleteItem(item._id)}
+                          title="Delete food item permanently"
+                          className="rounded-lg p-2 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+
+                {/* Empty State */}
+                {filteredItems.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan="6"
+                      className="px-6 py-12 text-center"
+                    >
+                      <Utensils
+                        size={32}
+                        className="mx-auto mb-3 text-gray-300"
                       />
 
-                      {item.foodType === "veg"
-                        ? "Veg"
-                        : "Non-Veg"}
+                      <p className="font-medium text-gray-600">
+                        No food items found
+                      </p>
 
-                    </span>
-
-                  </td>
-
-                  {/* Availability */}
-                  <td className="px-6 py-4">
-
-                    <button
-                      onClick={() =>
-                        toggleAvailability(item.id)
-                      }
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        item.isAvailable
-                          ? "bg-green-50 text-green-700"
-                          : "bg-gray-100 text-gray-600"
-                      }`}
-                    >
-                      {item.isAvailable
-                        ? "Available"
-                        : "Unavailable"}
-                    </button>
-
-                  </td>
-
-                  {/* Actions */}
-                  <td className="px-6 py-4">
-                    <div className="flex justify-end gap-2">
-
-                      <button
-                        onClick={() =>
-                          setEditingItem({ ...item })
-                        }
-                        title="Edit food item"
-                        className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
-                      >
-                        <Pencil size={17} />
-                      </button>
-
-                      <button
-                        onClick={() => deleteItem(item.id)}
-                        title="Delete food item"
-                        className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 size={17} />
-                      </button>
-
-                    </div>
-                  </td>
-
-                </tr>
-              ))}
-
-              {/* Empty State */}
-              {filteredItems.length === 0 && (
-                <tr>
-                  <td
-                    colSpan="6"
-                    className="px-6 py-12 text-center"
-                  >
-                    <Utensils
-                      size={32}
-                      className="mx-auto mb-3 text-gray-300"
-                    />
-
-                    <p className="font-medium text-gray-600">
-                      No food items found
-                    </p>
-
-                    <p className="mt-1 text-sm text-gray-400">
-                      Try changing your filters or add a new food item.
-                    </p>
-                  </td>
-                </tr>
-              )}
-
-            </tbody>
-          </table>
-        </div>
+                      <p className="mt-1 text-sm text-gray-400">
+                        Try changing your filters or add a new food item.
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Edit Modal */}
       {editingItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
-
           <form
             onSubmit={saveEdit}
             className="my-6 w-full max-w-xl space-y-5 rounded-2xl bg-white p-6 shadow-xl"
           >
-
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b pb-4">
-
               <div>
                 <h2 className="text-xl font-bold text-gray-900">
                   Edit Food Item
@@ -517,7 +668,6 @@ export default function MenuItems() {
               >
                 <X size={20} />
               </button>
-
             </div>
 
             {/* Food Image */}
@@ -527,12 +677,16 @@ export default function MenuItems() {
               </label>
 
               <div className="flex items-center gap-4">
-
                 <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl bg-green-50">
-
-                  {editingItem.image ? (
+                  {editImage ? (
                     <img
-                      src={editingItem.image}
+                      src={URL.createObjectURL(editImage)}
+                      alt="New food preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : editingItem.imageUrl ? (
+                    <img
+                      src={editingItem.imageUrl}
                       alt={editingItem.name}
                       className="h-full w-full object-cover"
                     />
@@ -542,7 +696,6 @@ export default function MenuItems() {
                       className="text-green-600"
                     />
                   )}
-
                 </div>
 
                 <input
@@ -558,26 +711,20 @@ export default function MenuItems() {
                       return;
                     }
 
-                    if (file.size > 2 * 1024 * 1024) {
-                      alert("Image must be smaller than 2 MB.");
+                    if (file.size > 5 * 1024 * 1024) {
+                      alert("Image must be smaller than 5 MB.");
                       return;
                     }
 
-                    const reader = new FileReader();
-
-                    reader.onload = () => {
-                      setEditingItem((previous) => ({
-                        ...previous,
-                        image: reader.result,
-                      }));
-                    };
-
-                    reader.readAsDataURL(file);
+                    setEditImage(file);
                   }}
                   className="w-full text-sm text-gray-600"
                 />
-
               </div>
+
+              <p className="mt-1 text-xs text-gray-400">
+                Leave unchanged to keep the current image.
+              </p>
             </div>
 
             {/* Food Name */}
@@ -600,7 +747,6 @@ export default function MenuItems() {
 
             {/* Category and Price */}
             <div className="grid gap-4 sm:grid-cols-2">
-
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Category
@@ -609,12 +755,23 @@ export default function MenuItems() {
                 <input
                   required
                   type="text"
+                  list="edit-food-category-options"
+                  maxLength={50}
                   value={editingItem.category}
                   onChange={(e) =>
                     handleEditChange("category", e.target.value)
                   }
                   className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
                 />
+
+                <datalist id="edit-food-category-options">
+                  {categories.map((category) => (
+                    <option
+                      key={category._id}
+                      value={category.name}
+                    />
+                  ))}
+                </datalist>
               </div>
 
               <div>
@@ -626,6 +783,7 @@ export default function MenuItems() {
                   required
                   type="number"
                   min="1"
+                  step="0.01"
                   value={editingItem.price}
                   onChange={(e) =>
                     handleEditChange("price", e.target.value)
@@ -633,7 +791,6 @@ export default function MenuItems() {
                   className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
                 />
               </div>
-
             </div>
 
             {/* Food Type */}
@@ -688,7 +845,10 @@ export default function MenuItems() {
                 maxLength={500}
                 value={editingItem.description}
                 onChange={(e) =>
-                  handleEditChange("description", e.target.value)
+                  handleEditChange(
+                    "description",
+                    e.target.value
+                  )
                 }
                 className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
                 placeholder="Describe your food item..."
@@ -697,28 +857,26 @@ export default function MenuItems() {
 
             {/* Footer Buttons */}
             <div className="flex justify-end gap-3 border-t pt-4">
-
               <button
                 type="button"
                 onClick={() => setEditingItem(null)}
-                className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+                disabled={savingEdit}
+                className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
               >
                 Cancel
               </button>
 
               <button
                 type="submit"
-                className="rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-700"
+                disabled={savingEdit}
+                className="rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
               >
-                Save Changes
+                {savingEdit ? "Saving..." : "Save Changes"}
               </button>
-
             </div>
-
           </form>
         </div>
       )}
-
     </div>
   );
 }
@@ -733,13 +891,9 @@ function StatCard({ title, value, icon, color }) {
 
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-
       <div className="flex items-center justify-between">
-
         <div>
-          <p className="text-sm text-gray-500">
-            {title}
-          </p>
+          <p className="text-sm text-gray-500">{title}</p>
 
           <h2 className="mt-2 text-2xl font-bold text-gray-900">
             {value}
@@ -749,7 +903,6 @@ function StatCard({ title, value, icon, color }) {
         <div className={`rounded-xl p-3 ${colors[color]}`}>
           {icon}
         </div>
-
       </div>
     </div>
   );
