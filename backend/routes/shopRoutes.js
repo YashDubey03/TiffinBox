@@ -30,6 +30,18 @@ import {
   deleteMealPlan,
 } from "../controllers/shop/mealPlanController.js";
 
+
+import {
+    createDailyMenu,
+  getMonthlyDailyMenus,
+  getDailyMenuByDate,
+  updateDailyMenu,
+  toggleDailyMenuStatus,
+  toggleDailyMenuItemAvailability,
+  deleteDailyMenuItem,
+  deleteDailyMenu,
+}  from "../controllers/shop/dailyMenuController.js"
+
 import {
     getShopReviews,
   getShopReviewStats,
@@ -280,6 +292,84 @@ router.delete(
   authorizeRoles("shop"),
   requireApprovedShop,
   deleteMealPlan
+);
+
+
+
+
+// -------------------------------------- DAILY MENU ROUTES -------------------------------
+
+
+// 1. CREATE DAILY MENU
+router.post(
+  "/:shopId/daily-menus",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  createDailyMenu
+);
+
+// 2. GET MONTHLY CALENDAR MENUS
+router.get(
+  "/:shopId/daily-menus",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getMonthlyDailyMenus
+);
+
+// 3. GET MENU FOR PARTICULAR DATE
+router.get(
+  "/:shopId/daily-menus/:date",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getDailyMenuByDate
+);
+
+// 4. UPDATE DAILY MENU
+router.put(
+  "/:shopId/daily-menus/:date",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  updateDailyMenu
+);
+
+// 5. ACTIVATE / DEACTIVATE DAILY MENU
+router.patch(
+  "/:shopId/daily-menus/:date/status",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  toggleDailyMenuStatus
+);
+
+// 6. TOGGLE INDIVIDUAL MENU ITEM AVAILABILITY
+router.patch(
+  "/:shopId/daily-menus/:date/items/:menuItemId",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  toggleDailyMenuItemAvailability
+);
+
+// 7. DELETE INDIVIDUAL MENU ITEM
+router.delete(
+  "/:shopId/daily-menus/:date/items/:menuItemId",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  deleteDailyMenuItem
+);
+
+// 8. DELETE COMPLETE DAILY MENU
+router.delete(
+  "/:shopId/daily-menus/:date",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  deleteDailyMenu
 );
 
 
