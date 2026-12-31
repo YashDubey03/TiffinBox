@@ -48,6 +48,10 @@ import Orders from "../components/shop/Orders";
 // Shop Subscription management
 
 import Subscriptions from "../components/shop/Subscriptions";
+
+// shop subscription details 
+import SubscriptionDetails from "../components/shop/SubscriptionDetails";  
+
 // Shop Customer management
 import Customers from "../components/shop/Customers";
 
@@ -275,6 +279,10 @@ export default function AppRoutes() {
     <Route path="plans" element={<MealPlans />} />
     <Route path="orders" element={<Orders />} />
     <Route path="subscriptions" element={<Subscriptions />} />
+    <Route
+  path="subscriptions/:subscriptionId"
+  element={<SubscriptionDetails />}
+/>
     <Route path="customers" element={<Customers />} />
     <Route path="reviews" element={<Reviews />} />
     <Route path="settings" element={<Settings />} />

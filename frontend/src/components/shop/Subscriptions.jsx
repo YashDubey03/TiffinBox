@@ -13,6 +13,7 @@ import {
   Clock,
   RefreshCw,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const initialSubscriptions = [
   {
@@ -289,13 +290,15 @@ export default function Subscriptions() {
 
                   <td className="px-6 py-4">
                     <div className="flex justify-end gap-2">
-                      <button
-                        onClick={() => setSelectedSubscription(subscription)}
-                        title="View details"
-                        className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
-                      >
-                        <Eye size={17} />
-                      </button>
+                   
+                        <Link
+  to={`/owner/subscriptions/${subscription.id}`}
+  title="View subscription"
+  className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
+>
+  <Eye size={17} />
+</Link>
+                     
 
                       {subscription.status === "Active" && (
                         <button
