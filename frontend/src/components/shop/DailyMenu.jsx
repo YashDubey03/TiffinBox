@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import {
   Plus,
   CalendarDays,
@@ -8,7 +8,6 @@ import {
   Utensils,
   IndianRupee,
   X,
-  Leaf,
   Save,
   Trash2,
   Check,
@@ -16,8 +15,11 @@ import {
   LoaderCircle,
   Pencil,
   ImagePlus,
-  ChefHat,
   RefreshCw,
+  ChefHat,
+  Power,
+  CalendarCheck,
+  AlertCircle,
 } from "lucide-react";
 
 import axiosInstance from "../../api/axiosInstance";
@@ -47,8 +49,19 @@ const formatDisplayDate = (value) =>
     year: "numeric",
   });
 
-const getResponseData = (response) =>
-  response?.data?.data ?? response?.data ?? {};
+// ======================================================
+// API RESPONSE HELPERS
+// ======================================================
+
+const getResponseData = (response) => {
+  const body = response?.data;
+
+  if (body?.data !== undefined) {
+    return body.data;
+  }
+
+  return body ?? {};
+};
 
 const getArray = (response, keys = []) => {
   const data = getResponseData(response);
@@ -56,85 +69,75 @@ const getArray = (response, keys = []) => {
   if (Array.isArray(data)) return data;
 
   for (const key of keys) {
-    if (Array.isArray(data?.[key])) return data[key];
+    if (Array.isArray(data?.[key])) {
+      return data[key];
+    }
   }
 
   return [];
 };
 
+const getError = (error, fallback) =>
+  error?.response?.data?.message ||
+  error?.message ||
+  fallback;
+
+const extractMenu = (response) => {
+  let data = getResponseData(response);
+
+  if (data?.menu !== undefined) {
+    data = data.menu;
+  }
+
+  if (data?.dailyMenu !== undefined) {
+    data = data.dailyMenu;
+  }
+
+  return data;
+};
+
 // ======================================================
-// FOOD ITEM HELPERS
+// MENU NORMALIZER
 // ======================================================
 
-const getFoodDetails = (item) => {
-  const food = item?.foodItemId || item;
-
-  const foodId =
-    food?.foodItemId ||
-    food?._id ||
-    food?.id ||
-    item?.foodItemId ||
-    "";
+const normalizeMenu = (menu) => {
+  if (!menu || typeof menu !== "object") return null;
 
   return {
-    id: String(item?._id || foodId || ""),
-    foodItemId:
-      typeof item?.foodItemId === "object"
-        ? item.foodItemId?._id
-        : item?.foodItemId || foodId || null,
+    ...menu,
 
-    name: item?.name || food?.name || "Food item",
-    description: item?.description || food?.description || "",
-    price: Number(item?.price ?? food?.price ?? 0),
+    dishes: Array.isArray(menu.dishes)
+      ? menu.dishes
+          .map((dish) =>
+            typeof dish === "string"
+              ? dish
+              : dish?.name || ""
+          )
+          .filter(Boolean)
+      : [],
+
+    price: Number(menu.price || 0),
+
+    isActive: menu.isActive ?? true,
 
     image:
-      typeof item?.image === "string"
-        ? item.image
-        : item?.image?.url ||
-          food?.image?.url ||
-          food?.image ||
-          "",
-
-    publicId:
-      item?.image?.publicId ||
-      food?.image?.publicId ||
-      "",
-
-    category:
-      typeof food?.categoryId === "object"
-        ? food.categoryId?.name || "Uncategorized"
-        : food?.categoryName || "Uncategorized",
-
-    type: item?.foodType || food?.foodType || "veg",
-
-    available: item?.available ?? true,
-
-    source:
-      item?.source ||
-      (item?.foodItemId ? "food-management" : "custom"),
-
-    isCustom:
-      item?.source === "custom" ||
-      (!item?.foodItemId && !food?._id),
+      typeof menu.image === "string"
+        ? { url: menu.image, publicId: "" }
+        : menu.image || { url: "", publicId: "" },
   };
 };
 
-const getMenuItems = (menu) => {
-  if (!Array.isArray(menu?.items)) return [];
-
-  return menu.items.map(getFoodDetails);
-};
+// ======================================================
+// EMPTY FORM
+// ======================================================
 
 const createEmptyForm = () => ({
-  name: "",
+  menuName: "Regular Lunch Tiffin",
   description: "",
+  dishes: [""],
   price: "",
-  foodType: "veg",
   image: "",
 });
-
-const getError = (error, fallback) =>
-  error?.response?.data?.message || fallback;
 
 // ======================================================
 // MAIN COMPONENT
@@ -155,16 +158,10 @@ export default function DailyMenu() {
     new Date(today.getFullYear(), today.getMonth(), 1)
   );
 
-  const [foodItems, setFoodItems] = useState([]);
-
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState("add");
-  const [activeTab, setActiveTab] = useState("existing");
 
-  const [selectedFoodId, setSelectedFoodId] = useState("");
-  const [editingItemId, setEditingItemId] = useState("");
-
-  const [customForm, setCustomForm] = useState(createEmptyForm());
+  const [form, setForm] = useState(createEmptyForm());
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -181,63 +178,36 @@ export default function DailyMenu() {
     calendarDate.getMonth() + 1
   ).padStart(2, "0")}`;
 
-  const selectedMenu = menus[selectedDate] || {
-    items: [],
-    active: true,
-  };
-
-  const selectedItems = selectedMenu.items || [];
+  const selectedMenu = menus[selectedDate] || null;
+  const selectedItems = selectedMenu?.dishes || [];
 
   const totalItems = selectedItems.length;
 
-  const totalValue = selectedItems.reduce(
-    (sum, item) => sum + Number(item.price || 0),
-    0
-  );
-
-  const availableCount = selectedItems.filter(
-    (item) => item.available
+  const activeDays = Object.values(menus).filter(
+    (menu) => menu?.isActive && menu?.dishes?.length > 0
   ).length;
 
-  const unavailableCount = totalItems - availableCount;
+  const inactiveDays = Object.values(menus).filter(
+    (menu) => menu && !menu.isActive && menu.dishes?.length > 0
+  ).length;
+
+  const totalValue = Number(selectedMenu?.price || 0);
 
   // ======================================================
-  // API: FETCH FOOD ITEMS
+  // FETCH MONTHLY MENUS
+  // GET /shop/:shopId/daily-menus?month=YYYY-MM
   // ======================================================
 
-  const fetchFoodItems = async () => {
-    try {
-      const response = await axiosInstance.get(
-        `/shop/${shopId}/food-items`
-      );
+  const fetchMonthlyMenus = useCallback(async () => {
+    if (!shopId) return {};
 
-      const items = getArray(response, [
-        "foodItems",
-        "items",
-      ]);
-
-      setFoodItems(items);
-
-      console.log("Daily Menu Food Items:", items);
-    } catch (error) {
-      console.error("Food items error:", error);
-
-      setErrorMessage(
-        getError(error, "Unable to load food items.")
-      );
-    }
-  };
-
-  // ======================================================
-  // API: FETCH MONTHLY MENUS
-  // ======================================================
-
-  const fetchMonthlyMenus = async () => {
     try {
       const response = await axiosInstance.get(
         `/shop/${shopId}/daily-menus`,
         {
-          params: { month: monthKey },
+          params: {
+            month: monthKey,
+          },
         }
       );
 
@@ -249,89 +219,93 @@ export default function DailyMenu() {
       const mappedMenus = {};
 
       records.forEach((menu) => {
-        const date = menu.date
-          ? String(menu.date).slice(0, 10)
-          : "";
+        if (!menu?.date) return;
 
-        if (!date) return;
+        const date = String(menu.date).slice(0, 10);
+        const normalized = normalizeMenu(menu);
 
-        mappedMenus[date] = {
-          ...(menus[date] || {}),
-          _id: menu._id,
-          items: menus[date]?.items || [],
-          active: menu.active ?? true,
-          itemCount:
-            menu.itemCount ??
-            menu.items?.length ??
-            0,
+        if (normalized) {
+          mappedMenus[date] = normalized;
+        }
+      });
+
+      // Remove old records for this month before replacing them.
+      setMenus((previous) => {
+        const updated = { ...previous };
+
+        Object.keys(updated).forEach((date) => {
+          if (date.startsWith(monthKey)) {
+            delete updated[date];
+          }
+        });
+
+        return {
+          ...updated,
+          ...mappedMenus,
         };
       });
 
-      setMenus((previous) => ({
-        ...previous,
-        ...mappedMenus,
-      }));
+      console.log("Monthly daily menus:", records);
 
-      console.log("Monthly menus:", records);
+      return mappedMenus;
     } catch (error) {
-      console.error("Monthly menus error:", error);
+      console.error(
+        "Monthly menus error:",
+        error.response?.data || error
+      );
 
       setErrorMessage(
-        getError(error, "Unable to load calendar menus.")
+        getError(error, "Unable to load monthly menus.")
       );
+
+      return {};
     }
-  };
+  }, [shopId, monthKey]);
 
   // ======================================================
-  // API: FETCH ONE DATE MENU
+  // FETCH SELECTED DATE MENU
+  // GET /shop/:shopId/daily-menus/:date
   // ======================================================
 
-  const fetchSelectedMenu = async () => {
+  const fetchSelectedMenu = useCallback(async () => {
+    if (!shopId || !selectedDate) return;
+
     try {
       const response = await axiosInstance.get(
         `/shop/${shopId}/daily-menus/${selectedDate}`
       );
 
-      let menu = getResponseData(response);
-
-      // Supports APIs returning { menu: {...} }.
-      if (menu?.menu) menu = menu.menu;
+      const menu = normalizeMenu(extractMenu(response));
 
       setMenus((previous) => ({
         ...previous,
-        [selectedDate]: {
-          ...menu,
-          items: getMenuItems(menu),
-          active: menu.active ?? true,
-          _id: menu._id,
-        },
+        [selectedDate]: menu,
       }));
 
-      console.log("Selected menu:", menu);
+      console.log("Selected date menu:", menu);
     } catch (error) {
       if (error.response?.status === 404) {
         setMenus((previous) => ({
           ...previous,
-          [selectedDate]: {
-            items: [],
-            active: true,
-            _id: null,
-          },
+          [selectedDate]: null,
         }));
 
         return;
       }
 
-      console.error("Selected menu error:", error);
+      console.error(
+        "Selected menu error:",
+        error.response?.data || error
+      );
 
       setErrorMessage(
         getError(error, "Unable to load selected menu.")
       );
     }
-  };
+  }, [shopId, selectedDate]);
 
   // ======================================================
-  // INITIAL LOAD
+  // INITIAL LOAD AND MONTH CHANGE
   // ======================================================
 
   useEffect(() => {
@@ -344,91 +318,124 @@ export default function DailyMenu() {
       return;
     }
 
-    const loadData = async () => {
+    let cancelled = false;
+
+    const loadMenus = async () => {
       setLoading(true);
 
-      await Promise.all([
-        fetchFoodItems(),
-        fetchMonthlyMenus(),
-      ]);
+      await fetchMonthlyMenus();
 
-      setLoading(false);
+      if (!cancelled) {
+        setLoading(false);
+      }
     };
 
-    loadData();
-  }, [shopId, monthKey]);
+    loadMenus();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shopId, monthKey, fetchMonthlyMenus]);
+
+  // ======================================================
+  // SELECTED DATE CHANGE
+  // ======================================================
 
   useEffect(() => {
     if (!shopId) return;
 
     fetchSelectedMenu();
-  }, [shopId, selectedDate]);
+  }, [shopId, selectedDate, fetchSelectedMenu]);
 
   // ======================================================
-  // SAVE MENU
+  // SAVE DAILY MENU
+  // POST /shop/:shopId/daily-menus
+  // PUT  /shop/:shopId/daily-menus/:date
   // ======================================================
 
-  const saveDailyMenu = async (items, active = selectedMenu.active) => {
+  const saveDailyMenu = async (event) => {
+    event.preventDefault();
+
+    if (!shopId) {
+      setErrorMessage("Shop ID not found. Please log in again.");
+      return;
+    }
+
+    if (!form.menuName.trim()) {
+      setErrorMessage("Please enter a menu name.");
+      return;
+    }
+
+    const dishes = form.dishes
+      .map((dish) => dish.trim())
+      .filter(Boolean);
+
+    if (dishes.length === 0) {
+      setErrorMessage("Please add at least one dish.");
+      return;
+    }
+
+    if (
+      form.price === "" ||
+      !Number.isFinite(Number(form.price)) ||
+      Number(form.price) < 1
+    ) {
+      setErrorMessage("Please enter a valid tiffin price.");
+      return;
+    }
+
+    const payload = {
+      date: selectedDate,
+      menuName: form.menuName.trim(),
+      description: form.description.trim(),
+
+      dishes: dishes.map((name) => ({
+        name,
+      })),
+
+      price: Number(form.price),
+
+      image: {
+        url: form.image.trim(),
+        publicId: "",
+      },
+    };
+
     try {
       setSaving(true);
       setErrorMessage("");
       setSavedMessage("");
 
-      const payload = {
-        date: selectedDate,
-        items: items.map((item) => {
-          const common = {
-            name: item.name,
-            description: item.description || "",
-            price: Number(item.price || 0),
+      console.log("Sending daily menu payload:", payload);
 
-            image: {
-              url: item.image || "",
-              publicId: item.publicId || "",
-            },
+      let response;
 
-            foodType: item.type || item.foodType || "veg",
-            available: item.available ?? true,
-            source: item.source || "custom",
-          };
-
-          if (item.foodItemId) {
-            common.foodItemId = item.foodItemId;
-          }
-
-          // Preserve embedded document ID when editing.
-          if (item.id && item.id.length === 24) {
-            common._id = item.id;
-          }
-
-          return common;
-        }),
-
-        active,
-      };
-
-      const existingMenu = menus[selectedDate];
-
-      if (existingMenu?._id) {
-        await axiosInstance.put(
+      if (modalMode === "edit") {
+        response = await axiosInstance.put(
           `/shop/${shopId}/daily-menus/${selectedDate}`,
           payload
         );
       } else {
-        await axiosInstance.post(
+        response = await axiosInstance.post(
           `/shop/${shopId}/daily-menus`,
           payload
         );
       }
 
-      setSavedMessage("Daily menu saved successfully.");
+      console.log("Save daily menu response:", response.data);
 
-      await fetchSelectedMenu();
+      setSavedMessage(
+        modalMode === "edit"
+          ? "Daily menu updated successfully."
+          : "Daily menu created successfully."
+      );
+
+      setShowModal(false);
+      setForm(createEmptyForm());
+
+      // Reload backend data after saving.
       await fetchMonthlyMenus();
-
-      console.log("Saved daily menu:", payload);
-
-      return true;
+      await fetchSelectedMenu();
     } catch (error) {
       console.error(
         "Save daily menu error:",
@@ -438,23 +445,53 @@ export default function DailyMenu() {
       setErrorMessage(
         getError(error, "Unable to save daily menu.")
       );
-
-      return false;
     } finally {
       setSaving(false);
     }
   };
 
   // ======================================================
-  // MODAL FUNCTIONS
+  // OPEN CREATE MODAL
   // ======================================================
 
   const openAddModal = () => {
+    if (selectedMenu?._id) {
+      setErrorMessage(
+        "A menu already exists for this date. Edit the existing menu instead."
+      );
+      return;
+    }
+
     setModalMode("add");
-    setActiveTab("existing");
-    setSelectedFoodId("");
-    setEditingItemId("");
-    setCustomForm(createEmptyForm());
+    setForm(createEmptyForm());
+
+    setErrorMessage("");
+    setSavedMessage("");
+
+    setShowModal(true);
+  };
+
+  // ======================================================
+  // OPEN EDIT MODAL
+  // ======================================================
+
+  const openEditModal = () => {
+    if (!selectedMenu) return;
+
+    setModalMode("edit");
+
+    setForm({
+      menuName: selectedMenu.menuName || "",
+      description: selectedMenu.description || "",
+
+      dishes:
+        selectedMenu.dishes?.length > 0
+          ? [...selectedMenu.dishes]
+          : [""],
+
+      price: String(selectedMenu.price || ""),
+      image: selectedMenu.image?.url || "",
+    });
 
     setErrorMessage("");
     setSavedMessage("");
@@ -466,319 +503,62 @@ export default function DailyMenu() {
     if (saving) return;
 
     setShowModal(false);
-    setSelectedFoodId("");
-    setEditingItemId("");
-    setCustomForm(createEmptyForm());
+    setForm(createEmptyForm());
   };
 
   // ======================================================
-  // ADD EXISTING FOOD ITEM
+  // DISH FORM HELPERS
   // ======================================================
 
-  const handleAddExistingItem = async (event) => {
-    event.preventDefault();
+  const addDishField = () => {
+    setForm((previous) => ({
+      ...previous,
+      dishes: [...previous.dishes, ""],
+    }));
+  };
 
-    if (!selectedFoodId) {
-      setErrorMessage("Please select a food item.");
-      return;
-    }
+  const updateDishField = (index, value) => {
+    setForm((previous) => ({
+      ...previous,
+      dishes: previous.dishes.map((dish, i) =>
+        i === index ? value : dish
+      ),
+    }));
+  };
 
-    const alreadyAdded = selectedItems.some(
-      (item) =>
-        String(item.foodItemId || item.id) ===
-        String(selectedFoodId)
-    );
-
-    if (alreadyAdded) {
-      setErrorMessage("This food item is already added.");
-      return;
-    }
-
-    const food = foodItems.find(
-      (item) => String(item._id) === String(selectedFoodId)
-    );
-
-    if (!food) {
-      setErrorMessage("Selected food item was not found.");
-      return;
-    }
-
-    const newItem = {
-      id: "",
-      foodItemId: food._id,
-      name: food.name,
-      description: food.description || "",
-      price: Number(food.price || 0),
-      image: food.image?.url || "",
-      publicId: food.image?.publicId || "",
-      type: food.foodType || "veg",
-      available: food.isAvailable ?? true,
-      source: "food-management",
-      isCustom: false,
-    };
-
-    const success = await saveDailyMenu([
-      ...selectedItems,
-      newItem,
-    ]);
-
-    if (success) {
-      closeModal();
-    }
+  const removeDishField = (index) => {
+    setForm((previous) => ({
+      ...previous,
+      dishes:
+        previous.dishes.length === 1
+          ? [""]
+          : previous.dishes.filter((_, i) => i !== index),
+    }));
   };
 
   // ======================================================
-  // ADD CUSTOM DAILY DISH
+  // TOGGLE MENU STATUS
+  // PATCH /shop/:shopId/daily-menus/:date/status
   // ======================================================
 
-  const handleAddCustomItem = async (event) => {
-    event.preventDefault();
+  const toggleMenuStatus = async () => {
+    if (!selectedMenu?._id || !shopId) return;
 
-    if (!customForm.name.trim()) {
-      setErrorMessage("Dish name is required.");
-      return;
-    }
-
-    if (
-      customForm.price === "" ||
-      !Number.isFinite(Number(customForm.price)) ||
-      Number(customForm.price) < 1
-    ) {
-      setErrorMessage("Please enter a valid price.");
-      return;
-    }
-
-    const newItem = {
-      id: "",
-      foodItemId: null,
-      name: customForm.name.trim(),
-      description: customForm.description.trim(),
-      price: Number(customForm.price),
-      image: customForm.image.trim(),
-      publicId: "",
-      type: customForm.foodType,
-      available: true,
-      source: "custom",
-      isCustom: true,
-    };
-
-    const success = await saveDailyMenu([
-      ...selectedItems,
-      newItem,
-    ]);
-
-    if (success) {
-      closeModal();
-    }
-  };
-
-  // ======================================================
-  // EDIT CUSTOM DISH
-  // ======================================================
-
-  const openEditCustomModal = (item) => {
-    if (!item.isCustom) {
-      setErrorMessage(
-        "Edit this food item from Food Management."
-      );
-      return;
-    }
-
-    setModalMode("edit");
-    setActiveTab("custom");
-    setEditingItemId(item.id);
-
-    setCustomForm({
-      name: item.name,
-      description: item.description || "",
-      price: String(item.price),
-      foodType: item.type || "veg",
-      image: item.image || "",
-    });
-
-    setErrorMessage("");
-    setSavedMessage("");
-    setShowModal(true);
-  };
-
-  const handleUpdateCustomItem = async (event) => {
-    event.preventDefault();
-
-    if (!customForm.name.trim()) {
-      setErrorMessage("Dish name is required.");
-      return;
-    }
-
-    if (
-      customForm.price === "" ||
-      !Number.isFinite(Number(customForm.price)) ||
-      Number(customForm.price) < 1
-    ) {
-      setErrorMessage("Please enter a valid price.");
-      return;
-    }
-
-    const updatedItems = selectedItems.map((item) => {
-      if (String(item.id) !== String(editingItemId)) {
-        return item;
-      }
-
-      return {
-        ...item,
-        name: customForm.name.trim(),
-        description: customForm.description.trim(),
-        price: Number(customForm.price),
-        image: customForm.image.trim(),
-        type: customForm.foodType,
-        source: "custom",
-        isCustom: true,
-      };
-    });
-
-    const success = await saveDailyMenu(updatedItems);
-
-    if (success) {
-      closeModal();
-    }
-  };
-
-  // ======================================================
-  // TOGGLE DISH AVAILABILITY
-  // ======================================================
-
-  const toggleItemAvailability = async (item) => {
-    const newAvailability = !item.available;
-
-    const updatedItems = selectedItems.map((food) =>
-      String(food.id) === String(item.id)
-        ? { ...food, available: newAvailability }
-        : food
-    );
-
-    // Custom dishes are saved through the complete menu API.
-    if (item.isCustom || !item.foodItemId) {
-      await saveDailyMenu(updatedItems);
-      return;
-    }
+    const newStatus = !selectedMenu.isActive;
 
     try {
       setSaving(true);
       setErrorMessage("");
       setSavedMessage("");
 
- 
-await axiosInstance.patch(
-  `/shop/${shopId}/daily-menus/${selectedDate}/items/${item.id}`,
-  {
-    available: newAvailability,
-  }
-);
-
-
-      setMenus((previous) => ({
-        ...previous,
-        [selectedDate]: {
-          ...previous[selectedDate],
-          items: updatedItems,
-        },
-      }));
-
-      setSavedMessage("Item availability updated.");
-    } catch (error) {
-      console.error("Availability error:", error);
-
-      setErrorMessage(
-        getError(error, "Unable to update item availability.")
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // ======================================================
-  // DELETE SINGLE ITEM
-  // ======================================================
-
-  const deleteItem = async (item) => {
-    if (
-      !window.confirm(
-        `Remove "${item.name}" from ${formatDisplayDate(selectedDate)}?`
-      )
-    ) {
-      return;
-    }
-
-    const updatedItems = selectedItems.filter(
-      (food) => String(food.id) !== String(item.id)
-    );
-
-    // Custom items are removed through the full-menu update.
-    if (item.isCustom || !item.foodItemId) {
-      await saveDailyMenu(updatedItems);
-      return;
-    }
-
-    try {
-      setSaving(true);
-      setErrorMessage("");
-      setSavedMessage("");
-
-    
-await axiosInstance.delete(
-  `/shop/${shopId}/daily-menus/${selectedDate}/items/${item.id}`
-);
-
-
-      setMenus((previous) => ({
-        ...previous,
-        [selectedDate]: {
-          ...previous[selectedDate],
-          items: updatedItems,
-        },
-      }));
-
-      setSavedMessage("Food item removed from daily menu.");
-
-      await fetchMonthlyMenus();
-    } catch (error) {
-      console.error("Delete item error:", error);
-
-      setErrorMessage(
-        getError(error, "Unable to remove food item.")
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // ======================================================
-  // TOGGLE DAY STATUS
-  // ======================================================
-
-  const toggleDayAvailability = async () => {
-    if (!selectedMenu._id) return;
-
-    try {
-      setSaving(true);
-      setErrorMessage("");
-      setSavedMessage("");
-
-      const newStatus = !selectedMenu.active;
-
-      await axiosInstance.patch(
+      const response = await axiosInstance.patch(
         `/shop/${shopId}/daily-menus/${selectedDate}/status`,
         {
-          active: newStatus,
+          isActive: newStatus,
         }
       );
 
-      setMenus((previous) => ({
-        ...previous,
-        [selectedDate]: {
-          ...previous[selectedDate],
-          active: newStatus,
-        },
-      }));
+      console.log("Menu status response:", response.data);
 
       setSavedMessage(
         newStatus
@@ -787,8 +567,12 @@ await axiosInstance.delete(
       );
 
       await fetchMonthlyMenus();
+      await fetchSelectedMenu();
     } catch (error) {
-      console.error("Menu status error:", error);
+      console.error(
+        "Menu status error:",
+        error.response?.data || error
+      );
 
       setErrorMessage(
         getError(error, "Unable to update menu status.")
@@ -799,38 +583,43 @@ await axiosInstance.delete(
   };
 
   // ======================================================
-  // DELETE COMPLETE MENU
+  // DELETE MENU
+  // DELETE /shop/:shopId/daily-menus/:date
   // ======================================================
 
   const deleteDailyMenu = async () => {
-    if (
-      !window.confirm(
-        `Delete the complete menu for ${formatDisplayDate(selectedDate)}?`
-      )
-    ) {
-      return;
-    }
+    if (!selectedMenu?._id || !shopId) return;
+
+    const confirmed = window.confirm(
+      `Delete the complete menu for ${formatDisplayDate(selectedDate)}?`
+    );
+
+    if (!confirmed) return;
 
     try {
       setSaving(true);
       setErrorMessage("");
       setSavedMessage("");
 
-      await axiosInstance.delete(
+      const response = await axiosInstance.delete(
         `/shop/${shopId}/daily-menus/${selectedDate}`
       );
 
-      setMenus((previous) => {
-        const updated = { ...previous };
-        delete updated[selectedDate];
-        return updated;
-      });
+      console.log("Delete menu response:", response.data);
 
-      setSavedMessage("Complete daily menu deleted.");
+      setMenus((previous) => ({
+        ...previous,
+        [selectedDate]: null,
+      }));
+
+      setSavedMessage("Daily menu deleted successfully.");
 
       await fetchMonthlyMenus();
     } catch (error) {
-      console.error("Delete menu error:", error);
+      console.error(
+        "Delete menu error:",
+        error.response?.data || error
+      );
 
       setErrorMessage(
         getError(error, "Unable to delete daily menu.")
@@ -859,9 +648,15 @@ await axiosInstance.delete(
     const month = calendarDate.getMonth();
 
     const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const daysInMonth = new Date(
+      year,
+      month + 1,
+      0
+    ).getDate();
 
     const mondayOffset = (firstDay + 6) % 7;
+
     const cells = [];
 
     for (let i = 0; i < mondayOffset; i++) {
@@ -890,22 +685,25 @@ await axiosInstance.delete(
   };
 
   const hasMenu = (date) =>
-    Boolean(
-      date &&
-      (menus[date]?.itemCount > 0 ||
-        menus[date]?.items?.length > 0)
-    );
+    Boolean(menus[date]?._id);
+
+  // ======================================================
+  // REFRESH
+  // ======================================================
 
   const refreshAll = async () => {
+    if (!shopId) return;
+
     setRefreshing(true);
+    setErrorMessage("");
+    setSavedMessage("");
 
-    await Promise.all([
-      fetchFoodItems(),
-      fetchMonthlyMenus(),
-      fetchSelectedMenu(),
-    ]);
-
-    setRefreshing(false);
+    try {
+      await fetchMonthlyMenus();
+      await fetchSelectedMenu();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   // ======================================================
@@ -915,17 +713,14 @@ await axiosInstance.delete(
   if (loading) {
     return (
       <div className="flex min-h-[350px] items-center justify-center gap-3 text-gray-500">
-        <LoaderCircle
-          className="animate-spin"
-          size={22}
-        />
-        Loading daily menu...
+        <LoaderCircle className="animate-spin" size={22} />
+        Loading daily menus...
       </div>
     );
   }
 
   // ======================================================
-  // UI
+  // MAIN UI
   // ======================================================
 
   return (
@@ -936,11 +731,11 @@ await axiosInstance.delete(
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
-            Daily Menu Management
+            Daily Tiffin Menu
           </h1>
 
           <p className="mt-1 text-sm text-gray-500">
-            Create, edit and manage your kitchen's menu date by date.
+            Create and manage date-wise tiffin menus for your customers.
           </p>
         </div>
 
@@ -957,13 +752,7 @@ await axiosInstance.delete(
             Refresh
           </button>
 
-          <button
-            onClick={openAddModal}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-700"
-          >
-            <Plus size={18} />
-            Add Food Item
-          </button>
+        
         </div>
       </div>
 
@@ -972,7 +761,6 @@ await axiosInstance.delete(
       {savedMessage && (
         <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
           <Check size={17} />
-
           {savedMessage}
 
           <button
@@ -986,6 +774,7 @@ await axiosInstance.delete(
 
       {errorMessage && (
         <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <AlertCircle size={17} />
           {errorMessage}
 
           <button
@@ -1000,35 +789,33 @@ await axiosInstance.delete(
       {/* STATISTICS */}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
         <StatCard
-          title="Food Items"
+          title="Selected Menu Dishes"
           value={totalItems}
           icon={<Utensils size={21} />}
           color="blue"
         />
 
         <StatCard
-          title="Available Items"
-          value={availableCount}
-          icon={<Leaf size={21} />}
+          title="Active Menu Days"
+          value={activeDays}
+          icon={<CalendarCheck size={21} />}
           color="green"
         />
 
         <StatCard
-          title="Unavailable Items"
-          value={unavailableCount}
+          title="Inactive Menu Days"
+          value={inactiveDays}
           icon={<Clock size={21} />}
           color="orange"
         />
 
         <StatCard
-          title="Total Menu Value"
+          title="Selected Tiffin Price"
           value={`₹${totalValue.toLocaleString("en-IN")}`}
           icon={<IndianRupee size={21} />}
           color="purple"
         />
-
       </div>
 
       {/* MAIN LAYOUT */}
@@ -1038,7 +825,6 @@ await axiosInstance.delete(
         {/* CALENDAR */}
 
         <div className="h-fit rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="font-bold text-gray-900">
@@ -1046,7 +832,7 @@ await axiosInstance.delete(
               </h2>
 
               <p className="mt-1 text-xs text-gray-500">
-                Select any date to manage its menu.
+                Select a date to view its tiffin menu.
               </p>
             </div>
 
@@ -1057,7 +843,6 @@ await axiosInstance.delete(
           </div>
 
           <div className="mb-5 flex items-center justify-between">
-
             <h3 className="text-base font-bold text-gray-900">
               {calendarDate.toLocaleDateString("en-IN", {
                 month: "long",
@@ -1066,7 +851,6 @@ await axiosInstance.delete(
             </h3>
 
             <div className="flex items-center gap-2">
-
               <button
                 onClick={goToToday}
                 className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50"
@@ -1077,7 +861,6 @@ await axiosInstance.delete(
               <button
                 onClick={() => changeMonth(-1)}
                 className="rounded-lg border border-gray-200 p-2 hover:bg-gray-50"
-                aria-label="Previous month"
               >
                 <ChevronLeft size={17} />
               </button>
@@ -1085,11 +868,9 @@ await axiosInstance.delete(
               <button
                 onClick={() => changeMonth(1)}
                 className="rounded-lg border border-gray-200 p-2 hover:bg-gray-50"
-                aria-label="Next month"
               >
                 <ChevronRight size={17} />
               </button>
-
             </div>
           </div>
 
@@ -1113,21 +894,17 @@ await axiosInstance.delete(
           </div>
 
           <div className="grid grid-cols-7 gap-1.5">
-
             {calendarDays.map((date, index) => {
               if (!date) {
                 return <div key={`empty-${index}`} />;
               }
 
               const isSelected = date === selectedDate;
-
-              const isToday =
-                date === formatDate(new Date());
-
+              const isToday = date === formatDate(new Date());
               const scheduled = hasMenu(date);
 
               const isInactive =
-                menus[date]?.active === false;
+                menus[date]?.isActive === false;
 
               return (
                 <button
@@ -1169,35 +946,20 @@ await axiosInstance.delete(
                 </button>
               );
             })}
-
           </div>
+
+          {/* LEGEND */}
 
           <div className="mt-5 flex flex-wrap gap-4 border-t border-gray-100 pt-4">
-
-            <Legend
-              color="bg-green-600"
-              label="Selected date"
-            />
-
-            <Legend
-              color="bg-green-300"
-              label="Today"
-            />
-
-            <Legend
-              color="bg-green-500"
-              label="Active menu"
-            />
-
-            <Legend
-              color="bg-red-500"
-              label="Inactive menu"
-            />
-
+            <Legend color="bg-green-600" label="Selected date" />
+            <Legend color="bg-green-300" label="Today" />
+            <Legend color="bg-green-500" label="Active menu" />
+            <Legend color="bg-red-500" label="Inactive menu" />
           </div>
 
-          <div className="mt-5 rounded-xl bg-gray-50 p-4">
+          {/* SELECTED DATE */}
 
+          <div className="mt-5 rounded-xl bg-gray-50 p-4">
             <p className="text-xs font-medium text-gray-500">
               SELECTED DATE
             </p>
@@ -1207,15 +969,10 @@ await axiosInstance.delete(
             </h3>
 
             <p className="mt-2 text-xs text-gray-500">
-              {selectedItems.length} food items scheduled
+              {selectedMenu
+                ? `${totalItems} dishes scheduled`
+                : "No menu created for this date."}
             </p>
-
-            <p className="mt-1 text-xs text-gray-500">
-              {selectedMenu.active
-                ? "Menu is active"
-                : "Menu is inactive"}
-            </p>
-
           </div>
         </div>
 
@@ -1226,311 +983,212 @@ await axiosInstance.delete(
           {/* MENU HEADER */}
 
           <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
-
             <div>
-
               <div className="flex flex-wrap items-center gap-2">
-
                 <h2 className="text-lg font-bold text-gray-900">
-                  Daily Menu
+                  Daily Tiffin Menu
                 </h2>
 
-                <span
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                    selectedMenu.active
-                      ? "bg-green-50 text-green-700"
-                      : "bg-red-50 text-red-600"
-                  }`}
-                >
-                  {selectedMenu.active
-                    ? "ACTIVE"
-                    : "INACTIVE"}
-                </span>
-
+                {selectedMenu && (
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                      selectedMenu.isActive
+                        ? "bg-green-50 text-green-700"
+                        : "bg-red-50 text-red-600"
+                    }`}
+                  >
+                    {selectedMenu.isActive ? "ACTIVE" : "INACTIVE"}
+                  </span>
+                )}
               </div>
 
               <p className="mt-1 text-sm text-gray-500">
                 {formatDisplayDate(selectedDate)}
               </p>
-
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            {selectedMenu && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={toggleMenuStatus}
+                  disabled={saving}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
+                    selectedMenu.isActive
+                      ? "bg-red-50 text-red-600 hover:bg-red-100"
+                      : "bg-green-50 text-green-700 hover:bg-green-100"
+                  }`}
+                >
+                  <Power size={14} />
+                  {selectedMenu.isActive
+                    ? "Deactivate"
+                    : "Activate"}
+                </button>
 
-              <button
-                onClick={toggleDayAvailability}
-                disabled={
-                  selectedItems.length === 0 ||
-                  saving ||
-                  !selectedMenu._id
-                }
-                className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
-                  selectedMenu.active
-                    ? "bg-red-50 text-red-600 hover:bg-red-100"
-                    : "bg-green-50 text-green-700 hover:bg-green-100"
-                }`}
-              >
-                {selectedMenu.active
-                  ? "Deactivate"
-                  : "Activate"}
-              </button>
+                <button
+                  onClick={openEditModal}
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-50"
+                >
+                  <Pencil size={14} />
+                  Edit Menu
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* MENU CONTENT */}
+
+          {selectedMenu ? (
+            <>
+              <div className="p-5">
+                {selectedMenu.image?.url && (
+                  <div className="mb-5 h-48 overflow-hidden rounded-xl bg-gray-100">
+                    <img
+                      src={selectedMenu.image.url}
+                      alt={selectedMenu.menuName}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
+
+                <div className="mb-5">
+                  <h3 className="text-xl font-bold text-gray-900">
+                    {selectedMenu.menuName}
+                  </h3>
+
+                  <p className="mt-2 text-sm leading-6 text-gray-500">
+                    {selectedMenu.description ||
+                      "Freshly prepared homemade tiffin."}
+                  </p>
+                </div>
+
+                {/* DISHES */}
+
+                <div className="mb-4 flex items-center justify-between">
+                  <h3 className="text-sm font-bold uppercase tracking-wide text-gray-500">
+                    Tiffin Items ({totalItems})
+                  </h3>
+
+                  <span className="text-xs text-gray-400">
+                    Complete meal
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {selectedItems.map((dish, index) => (
+                    <div
+                      key={`${dish}-${index}`}
+                      className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3"
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-green-50 text-green-700">
+                        <Utensils size={17} />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-gray-800">
+                          {dish}
+                        </p>
+                      </div>
+
+                      <Check
+                        size={17}
+                        className="shrink-0 text-green-600"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* PRICE */}
+
+                <div className="mt-6 flex items-center justify-between rounded-xl bg-green-50 p-4">
+                  <div>
+                    <p className="text-xs font-medium text-green-700">
+                      COMPLETE TIFFIN PRICE
+                    </p>
+
+                    <p className="mt-1 text-xs text-green-600">
+                      All listed dishes included
+                    </p>
+                  </div>
+
+                  <h3 className="flex items-center text-2xl font-bold text-green-700">
+                    <IndianRupee size={20} />
+                    {Number(selectedMenu.price).toLocaleString("en-IN")}
+                  </h3>
+                </div>
+              </div>
+
+              {/* FOOTER */}
+
+              <div className="flex flex-col justify-between gap-3 border-t border-gray-100 bg-gray-50 px-5 py-4 sm:flex-row sm:items-center">
+                <div>
+                  <p className="text-sm font-semibold text-gray-800">
+                    {totalItems} dishes in this menu
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    Menu is saved for this date only.
+                  </p>
+                </div>
+
+                <button
+                  onClick={deleteDailyMenu}
+                  disabled={saving}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  <Trash2 size={15} />
+                  Delete Menu
+                </button>
+              </div>
+            </>
+          ) : (
+            /* EMPTY STATE */
+
+            <div className="px-5 py-16 text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-green-50">
+                <ChefHat size={30} className="text-green-600" />
+              </div>
+
+              <h3 className="font-bold text-gray-800">
+                No Tiffin Menu Created
+              </h3>
+
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-gray-500">
+                There is no menu scheduled for this date.
+                Create a fresh tiffin menu by adding dishes
+                and setting the complete meal price.
+              </p>
 
               <button
                 onClick={openAddModal}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
               >
-                <Plus size={15} />
-                Add Item
+                <Plus size={17} />
+                Create Daily Menu
               </button>
-
             </div>
-          </div>
-
-          {/* ITEM HEADER */}
-
-          <div className="flex items-center justify-between bg-gray-50 px-5 py-3">
-
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-              Menu Items ({selectedItems.length})
-            </p>
-
-            {selectedItems.length > 0 && (
-              <button
-                onClick={deleteDailyMenu}
-                disabled={saving}
-                className="text-xs font-semibold text-red-600 hover:text-red-700 disabled:opacity-50"
-              >
-                Delete Entire Menu
-              </button>
-            )}
-
-          </div>
-
-          {/* ITEMS */}
-
-          <div className="max-h-[600px] divide-y divide-gray-100 overflow-y-auto">
-
-            {selectedItems.length > 0 ? (
-
-              selectedItems.map((item) => (
-
-                <div
-                  key={item.id}
-                  className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
-                >
-
-                  <div className="flex min-w-0 items-center gap-3">
-
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-100">
-
-                      {item.image ? (
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <Utensils
-                          size={23}
-                          className="text-gray-400"
-                        />
-                      )}
-
-                    </div>
-
-                    <div className="min-w-0">
-
-                      <h3 className="truncate font-semibold text-gray-900">
-                        {item.name}
-                      </h3>
-
-                      <p className="mt-1 text-xs text-gray-500">
-                        {item.category}
-                      </p>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-
-                        <span
-                          className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                            item.type === "veg"
-                              ? "bg-green-50 text-green-700"
-                              : item.type === "egg"
-                              ? "bg-yellow-50 text-yellow-700"
-                              : "bg-red-50 text-red-600"
-                          }`}
-                        >
-                          {item.type === "veg"
-                            ? "Veg"
-                            : item.type === "egg"
-                            ? "Egg"
-                            : "Non-Veg"}
-                        </span>
-
-                        <span
-                          className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                            item.available
-                              ? "bg-blue-50 text-blue-700"
-                              : "bg-gray-100 text-gray-500"
-                          }`}
-                        >
-                          {item.available
-                            ? "Available"
-                            : "Unavailable"}
-                        </span>
-
-                        <span
-                          className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
-                            item.isCustom
-                              ? "bg-purple-50 text-purple-700"
-                              : "bg-gray-100 text-gray-600"
-                          }`}
-                        >
-                          {item.isCustom
-                            ? "Custom Dish"
-                            : "Food Management"}
-                        </span>
-
-                      </div>
-
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
-
-                    <p className="mr-1 font-bold text-gray-900">
-                      ₹{Number(item.price).toLocaleString("en-IN")}
-                    </p>
-
-                    <button
-                      onClick={() =>
-                        toggleItemAvailability(item)
-                      }
-                      disabled={saving}
-                      title="Toggle availability"
-                      className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      <Clock size={16} />
-                    </button>
-
-                    {item.isCustom && (
-                      <button
-                        onClick={() =>
-                          openEditCustomModal(item)
-                        }
-                        disabled={saving}
-                        title="Edit custom dish"
-                        className="rounded-lg border border-gray-200 p-2 text-blue-600 hover:bg-blue-50 disabled:opacity-50"
-                      >
-                        <Pencil size={16} />
-                      </button>
-                    )}
-
-                    <button
-                      onClick={() => deleteItem(item)}
-                      disabled={saving}
-                      title="Remove from daily menu"
-                      className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50 disabled:opacity-50"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-
-                  </div>
-
-                </div>
-
-              ))
-
-            ) : (
-
-              <div className="px-5 py-16 text-center">
-
-                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-green-50">
-                  <CalendarDays
-                    size={30}
-                    className="text-green-600"
-                  />
-                </div>
-
-                <h3 className="font-bold text-gray-800">
-                  No menu scheduled
-                </h3>
-
-                <p className="mx-auto mt-2 max-w-xs text-sm text-gray-500">
-                  You haven't added any food items for this date.
-                  Select existing food items or create custom dishes.
-                </p>
-
-                <button
-                  onClick={openAddModal}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
-                >
-                  <Plus size={17} />
-                  Create Daily Menu
-                </button>
-
-              </div>
-
-            )}
-
-          </div>
-
-          {/* FOOTER */}
-
-          <div className="flex flex-col justify-between gap-3 border-t border-gray-100 bg-gray-50 px-5 py-4 sm:flex-row sm:items-center">
-
-            <div>
-              <p className="text-sm font-semibold text-gray-800">
-                {selectedItems.length} items scheduled
-              </p>
-
-              <p className="mt-1 text-xs text-gray-500">
-                Menu is saved separately for this date.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
-              <IndianRupee size={16} />
-              {totalValue.toLocaleString("en-IN")}
-            </div>
-
-          </div>
-
+          )}
         </div>
-
       </div>
 
-      {/* ADD / EDIT MODAL */}
+      {/* CREATE / EDIT MENU MODAL */}
 
       {showModal && (
-
         <Modal onClose={closeModal}>
-
-          <form
-            onSubmit={
-              modalMode === "edit"
-                ? handleUpdateCustomItem
-                : activeTab === "existing"
-                ? handleAddExistingItem
-                : handleAddCustomItem
-            }
-          >
-
+          <form onSubmit={saveDailyMenu}>
             {/* MODAL HEADER */}
 
             <div className="flex items-center justify-between border-b border-gray-100 p-5">
-
               <div>
-
                 <h2 className="text-lg font-bold text-gray-900">
                   {modalMode === "edit"
-                    ? "Edit Custom Dish"
-                    : "Add Food to Daily Menu"}
+                    ? "Edit Daily Tiffin Menu"
+                    : "Create Daily Tiffin Menu"}
                 </h2>
 
                 <p className="mt-1 text-xs text-gray-500">
-                  Menu for {formatDisplayDate(selectedDate)}
+                  {formatDisplayDate(selectedDate)}
                 </p>
-
               </div>
 
               <button
@@ -1540,366 +1198,180 @@ await axiosInstance.delete(
               >
                 <X size={20} />
               </button>
-
             </div>
-
-            {/* TABS */}
-
-            {modalMode === "add" && (
-
-              <div className="grid grid-cols-2 gap-2 border-b border-gray-100 p-4">
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("existing");
-                    setErrorMessage("");
-                  }}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold ${
-                    activeTab === "existing"
-                      ? "bg-green-600 text-white"
-                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                  }`}
-                >
-                  <Utensils size={16} />
-                  Existing Food
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("custom");
-                    setErrorMessage("");
-                  }}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold ${
-                    activeTab === "custom"
-                      ? "bg-green-600 text-white"
-                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                  }`}
-                >
-                  <ChefHat size={16} />
-                  Custom Dish
-                </button>
-
-              </div>
-
-            )}
 
             {/* MODAL BODY */}
 
-            <div className="max-h-[65vh] space-y-4 overflow-y-auto p-5">
+            <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5">
+              {/* MENU NAME */}
 
-              {/* EXISTING FOOD */}
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  Menu Name *
+                </label>
 
-              {activeTab === "existing" &&
-                modalMode === "add" && (
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={form.menuName}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      menuName: event.target.value,
+                    }))
+                  }
+                  placeholder="Example: Regular Lunch Tiffin"
+                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
+                />
+              </div>
 
-                <>
+              {/* DESCRIPTION */}
 
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  Description
+                </label>
+
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={form.description}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      description: event.target.value,
+                    }))
+                  }
+                  placeholder="Describe today's tiffin..."
+                  className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
+                />
+              </div>
+
+              {/* DISHES */}
+
+              <div>
+                <div className="mb-3 flex items-center justify-between">
                   <div>
-
-                    <label className="mb-2 block text-sm font-semibold text-gray-700">
-                      Select Existing Food Item *
+                    <label className="block text-sm font-semibold text-gray-700">
+                      Tiffin Dishes *
                     </label>
 
-                    <select
-                      required
-                      value={selectedFoodId}
-                      onChange={(event) =>
-                        setSelectedFoodId(event.target.value)
-                      }
-                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-green-500"
+                    <p className="mt-1 text-xs text-gray-500">
+                      Add all dishes included in this tiffin.
+                    </p>
+                  </div>
+
+                  <span className="rounded-lg bg-green-50 px-2 py-1 text-xs font-semibold text-green-700">
+                    {form.dishes.filter((dish) => dish.trim()).length} Dishes
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {form.dishes.map((dish, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center gap-2"
                     >
-
-                      <option value="">
-                        Select food item
-                      </option>
-
-                      {foodItems.map((food) => {
-
-                        const alreadyAdded = selectedItems.some(
-                          (item) =>
-                            String(
-                              item.foodItemId || item.id
-                            ) === String(food._id)
-                        );
-
-                        return (
-                          <option
-                            key={food._id}
-                            value={food._id}
-                            disabled={
-                              alreadyAdded ||
-                              food.isAvailable === false
-                            }
-                          >
-                            {food.name} — ₹{food.price}
-                            {alreadyAdded
-                              ? " (Already added)"
-                              : food.isAvailable === false
-                              ? " (Unavailable in Food Management)"
-                              : ""}
-                          </option>
-                        );
-                      })}
-
-                    </select>
-
-                    {foodItems.length === 0 && (
-                      <p className="mt-2 text-xs text-red-600">
-                        No food items found. Add items in Food Management first.
-                      </p>
-                    )}
-
-                  </div>
-
-                  {selectedFoodId && (() => {
-
-                    const food = foodItems.find(
-                      (item) =>
-                        String(item._id) === String(selectedFoodId)
-                    );
-
-                    if (!food) return null;
-
-                    return (
-
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-
-                        <div className="flex items-center gap-3">
-
-                          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
-
-                            {food.image?.url ? (
-                              <img
-                                src={food.image.url}
-                                alt={food.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <Utensils
-                                size={23}
-                                className="text-gray-400"
-                              />
-                            )}
-
-                          </div>
-
-                          <div>
-                            <h3 className="font-semibold text-gray-900">
-                              {food.name}
-                            </h3>
-
-                            <p className="mt-1 text-sm font-bold text-green-700">
-                              ₹{food.price}
-                            </p>
-
-                            <p className="mt-1 text-xs text-gray-500">
-                              {food.description || "No description"}
-                            </p>
-                          </div>
-
-                        </div>
-
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-sm font-bold text-gray-500">
+                        {index + 1}
                       </div>
-
-                    );
-                  })()}
-
-                  <p className="text-xs text-gray-500">
-                    Existing food details are copied into this date's
-                    menu. Editing the original Food Management item
-                    will not change this menu snapshot.
-                  </p>
-
-                </>
-
-              )}
-
-              {/* CUSTOM FOOD FORM */}
-
-              {activeTab === "custom" && (
-
-                <>
-
-                  <div>
-
-                    <label className="mb-2 block text-sm font-semibold text-gray-700">
-                      Dish Name *
-                    </label>
-
-                    <input
-                      type="text"
-                      required
-                      maxLength={100}
-                      value={customForm.name}
-                      onChange={(event) =>
-                        setCustomForm((previous) => ({
-                          ...previous,
-                          name: event.target.value,
-                        }))
-                      }
-                      placeholder="Example: Special Paneer Thali"
-                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
-                    />
-
-                  </div>
-
-                  <div>
-
-                    <label className="mb-2 block text-sm font-semibold text-gray-700">
-                      Description
-                    </label>
-
-                    <textarea
-                      rows={3}
-                      maxLength={500}
-                      value={customForm.description}
-                      onChange={(event) =>
-                        setCustomForm((previous) => ({
-                          ...previous,
-                          description: event.target.value,
-                        }))
-                      }
-                      placeholder="Describe today's special dish..."
-                      className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
-                    />
-
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
-                    <div>
-
-                      <label className="mb-2 block text-sm font-semibold text-gray-700">
-                        Price (₹) *
-                      </label>
-
-                      <div className="relative">
-
-                        <IndianRupee
-                          size={16}
-                          className="absolute left-3 top-3.5 text-gray-400"
-                        />
-
-                        <input
-                          type="number"
-                          required
-                          min="1"
-                          step="0.01"
-                          value={customForm.price}
-                          onChange={(event) =>
-                            setCustomForm((previous) => ({
-                              ...previous,
-                              price: event.target.value,
-                            }))
-                          }
-                          placeholder="150"
-                          className="w-full rounded-xl border border-gray-200 py-3 pl-9 pr-3 text-sm outline-none focus:border-green-500"
-                        />
-
-                      </div>
-
-                    </div>
-
-                    <div>
-
-                      <label className="mb-2 block text-sm font-semibold text-gray-700">
-                        Food Type *
-                      </label>
-
-                      <select
-                        value={customForm.foodType}
-                        onChange={(event) =>
-                          setCustomForm((previous) => ({
-                            ...previous,
-                            foodType: event.target.value,
-                          }))
-                        }
-                        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-green-500"
-                      >
-                        <option value="veg">Vegetarian</option>
-                        <option value="non-veg">Non-Vegetarian</option>
-                        <option value="egg">Egg</option>
-                      </select>
-
-                    </div>
-
-                  </div>
-
-                  <div>
-
-                    <label className="mb-2 block text-sm font-semibold text-gray-700">
-                      Image URL
-                    </label>
-
-                    <div className="relative">
-
-                      <ImagePlus
-                        size={17}
-                        className="absolute left-3 top-3.5 text-gray-400"
-                      />
 
                       <input
-                        type="url"
-                        value={customForm.image}
+                        type="text"
+                        maxLength={100}
+                        value={dish}
                         onChange={(event) =>
-                          setCustomForm((previous) => ({
-                            ...previous,
-                            image: event.target.value,
-                          }))
+                          updateDishField(index, event.target.value)
                         }
-                        placeholder="https://example.com/dish.jpg"
-                        className="w-full rounded-xl border border-gray-200 py-3 pl-10 pr-3 text-sm outline-none focus:border-green-500"
+                        placeholder={`Dish ${index + 1}, e.g. Dal Tadka`}
+                        className="min-w-0 flex-1 rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-green-500"
                       />
 
+                      <button
+                        type="button"
+                        onClick={() => removeDishField(index)}
+                        disabled={form.dishes.length === 1}
+                        className="rounded-lg border border-gray-200 p-2.5 text-red-500 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-30"
+                        title="Remove dish"
+                      >
+                        <Trash2 size={17} />
+                      </button>
                     </div>
+                  ))}
+                </div>
 
-                    {customForm.image && (
-                      <div className="mt-3 h-36 overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                <button
+                  type="button"
+                  onClick={addDishField}
+                  className="mt-3 inline-flex items-center gap-2 rounded-lg border border-dashed border-green-300 px-4 py-2.5 text-sm font-semibold text-green-700 hover:bg-green-50"
+                >
+                  <Plus size={16} />
+                  Add Another Dish
+                </button>
+              </div>
 
-                        <img
-                          src={customForm.image}
-                          alt="Dish preview"
-                          className="h-full w-full object-cover"
-                          onError={(event) => {
-                            event.currentTarget.style.display = "none";
-                          }}
-                        />
+              {/* PRICE */}
 
-                      </div>
-                    )}
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  Complete Tiffin Price (₹) *
+                </label>
 
-                    <p className="mt-2 text-xs text-gray-500">
-                      Optional. You can add a hosted image URL.
-                    </p>
+                <div className="relative">
+                  <IndianRupee
+                    size={17}
+                    className="absolute left-3 top-3.5 text-gray-400"
+                  />
 
-                  </div>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    step="0.01"
+                    value={form.price}
+                    onChange={(event) =>
+                      setForm((previous) => ({
+                        ...previous,
+                        price: event.target.value,
+                      }))
+                    }
+                    placeholder="100"
+                    className="w-full rounded-xl border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-green-500"
+                  />
+                </div>
 
-                  <div className="rounded-xl border border-purple-100 bg-purple-50 p-3">
+                <p className="mt-2 text-xs text-gray-500">
+                  This is the total price for the complete tiffin,
+                  not the individual dish price.
+                </p>
+              </div>
 
-                    <p className="text-xs font-semibold text-purple-800">
-                      Date-specific custom dish
-                    </p>
+              {/* IMAGE URL */}
 
-                    <p className="mt-1 text-xs text-purple-700">
-                      This dish will be saved only in the menu for{" "}
-                      {formatDisplayDate(selectedDate)}. It will not
-                      be added to your permanent Food Management list.
-                    </p>
+              <div>
+              </div>
 
-                  </div>
+              {/* INFORMATION */}
 
-                </>
+              <div className="rounded-xl border border-green-100 bg-green-50 p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-green-800">
+                  <CalendarDays size={17} />
+                  Date-specific tiffin menu
+                </div>
 
-              )}
-
+                <p className="mt-2 text-xs leading-5 text-green-700">
+                  This menu will be available for{" "}
+                  {formatDisplayDate(selectedDate)} only.
+                  You can create a completely different menu
+                  for every other date.
+                </p>
+              </div>
             </div>
 
             {/* MODAL FOOTER */}
 
             <div className="flex justify-end gap-2 border-t border-gray-100 p-5">
-
               <button
                 type="button"
                 onClick={closeModal}
@@ -1911,15 +1383,9 @@ await axiosInstance.delete(
 
               <button
                 type="submit"
-                disabled={
-                  saving ||
-                  (modalMode === "add" &&
-                    activeTab === "existing" &&
-                    !selectedFoodId)
-                }
+                disabled={saving}
                 className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-
                 {saving ? (
                   <LoaderCircle
                     size={16}
@@ -1930,25 +1396,19 @@ await axiosInstance.delete(
                 )}
 
                 {modalMode === "edit"
-                  ? "Update Dish"
-                  : "Add to Menu"}
-
+                  ? "Update Menu"
+                  : "Save Daily Menu"}
               </button>
-
             </div>
-
           </form>
-
         </Modal>
-
       )}
-
     </div>
   );
 }
 
 // ======================================================
-// MODAL
+// MODAL COMPONENT
 // ======================================================
 
 function Modal({ children, onClose }) {
@@ -1982,9 +1442,7 @@ function StatCard({ title, value, icon, color }) {
 
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-
       <div className="flex items-center justify-between">
-
         <div>
           <p className="text-sm text-gray-500">
             {title}
@@ -1998,9 +1456,7 @@ function StatCard({ title, value, icon, color }) {
         <div className={`rounded-xl p-3 ${colors[color]}`}>
           {icon}
         </div>
-
       </div>
-
     </div>
   );
 }
