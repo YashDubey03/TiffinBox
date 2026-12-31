@@ -1,608 +1,355 @@
 
 import mongoose from "mongoose";
 import DailyMenu from "../../models/DailyMenu.js";
-import FoodItem from "../../models/FoodItem.js";
 
-// ==========================================
-// HELPER 1: VALIDATE DATE
-// ==========================================
+// ======================================================
+// DATE VALIDATION
+// ======================================================
 
 const isValidDate = (date) => {
-  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (typeof date !== "string") return false;
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return false;
   }
 
-  const parsedDate = new Date(`${date}T00:00:00.000Z`);
+  const parsed = new Date(`${date}T00:00:00.000Z`);
 
   return (
-    !Number.isNaN(parsedDate.getTime()) &&
-    parsedDate.toISOString().slice(0, 10) === date
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === date
   );
 };
-
-// ==========================================
-// HELPER 2: VALIDATE MONTH
-// ==========================================
 
 const isValidMonth = (month) => {
+  if (typeof month !== "string") return false;
+
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    return false;
+  }
+
+  const [year, monthNumber] = month.split("-").map(Number);
+
   return (
-    typeof month === "string" &&
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+    year >= 1000 &&
+    monthNumber >= 1 &&
+    monthNumber <= 12
   );
 };
 
-// ==========================================
-// HELPER 3: NORMALIZE FOOD TYPE
-// ==========================================
+// ======================================================
+// VALIDATE MENU DATA
+// ======================================================
 
-const normalizeFoodType = (foodType) => {
-  const value = foodType || "veg";
+const validateMenuData = (body) => {
+  const {
+    menuName,
+    description,
+    dishes,
+    price,
+    image,
+  } = body;
 
-  if (!["veg", "non-veg", "egg"].includes(value)) {
-    throw new Error(
-      "Food type must be veg, non-veg or egg"
-    );
-  }
-
-  return value;
-};
-
-// ==========================================
-// HELPER 4: VALIDATE AND PREPARE MENU ITEMS
-// Supports Food Management + Custom Dishes
-// ==========================================
-
-const validateMenuItems = async (items, shopId) => {
-  if (!Array.isArray(items)) {
-    throw new Error("Items must be an array");
-  }
-
-  const foodItemIds = items
-    .filter(
-      (item) =>
-        typeof item === "string" ||
-        (item && item.foodItemId)
-    )
-    .map((item) =>
-      String(
-        typeof item === "string"
-          ? item
-          : item.foodItemId
-      )
-    );
-
-  // Validate existing FoodItem IDs.
   if (
-    foodItemIds.some(
-      (id) => !mongoose.isValidObjectId(id)
-    )
+    typeof menuName !== "string" ||
+    !menuName.trim()
   ) {
-    throw new Error("One or more food item IDs are invalid");
+    return "Menu name is required.";
   }
 
-  // Prevent adding the same FoodItem more than once.
-  const uniqueFoodItemIds = [...new Set(foodItemIds)];
-
-  if (uniqueFoodItemIds.length !== foodItemIds.length) {
-    throw new Error(
-      "Duplicate food items are not allowed"
-    );
+  if (menuName.trim().length > 100) {
+    return "Menu name cannot exceed 100 characters.";
   }
 
-  // Fetch FoodItems belonging to this shop.
-  const foodItems = uniqueFoodItemIds.length
-    ? await FoodItem.find({
-        _id: { $in: uniqueFoodItemIds },
-        shopId,
-      })
-        .select(
-          "name description price foodType image isAvailable"
-        )
-        .lean()
-    : [];
-
-  if (foodItems.length !== uniqueFoodItemIds.length) {
-    throw new Error(
-      "One or more food items do not belong to your shop or do not exist"
-    );
+  if (
+    description !== undefined &&
+    typeof description !== "string"
+  ) {
+    return "Invalid menu description.";
   }
 
-  const foodItemMap = new Map(
-    foodItems.map((food) => [
-      food._id.toString(),
-      food,
-    ])
-  );
+  if (
+    typeof price !== "number" ||
+    !Number.isFinite(price) ||
+    price < 1
+  ) {
+    return "Please provide a valid tiffin price.";
+  }
 
-  const preparedItems = [];
-  const customNames = new Set();
+  if (!Array.isArray(dishes) || dishes.length === 0) {
+    return "At least one dish is required.";
+  }
 
-  for (const item of items) {
-    // --------------------------------------
-    // Backward compatibility:
-    // Accept an existing FoodItem ID string.
-    // --------------------------------------
+  const validDishes = [];
 
-    const foodItemId =
-      typeof item === "string"
-        ? item
-        : item?.foodItemId || null;
-
-    if (foodItemId) {
-      const food = foodItemMap.get(
-        String(foodItemId)
-      );
-
-      if (!food) {
-        throw new Error(
-          "Food item does not belong to this shop"
-        );
-      }
-
-    const preparedItem = {
-  foodItemId: food._id,
-  name: food.name,
-  description: food.description || "",
-  price: food.price,
-  image: {
-    url: food.image?.url || "",
-    publicId: food.image?.publicId || "",
-  },
-  foodType: food.foodType || "veg",
-  available:
-    typeof item === "object" &&
-    typeof item.available === "boolean"
-      ? item.available
-      : true,
-  source: "food-management",
-};
-
-// Preserve the embedded DailyMenu item ID.
-if (
-  typeof item === "object" &&
-  item._id &&
-  mongoose.isValidObjectId(item._id)
-) {
-  preparedItem._id = item._id;
-}
-
-preparedItems.push(preparedItem);
-
-      continue;
-    }
-
-    // --------------------------------------
-    // Custom daily dish
-    // --------------------------------------
-
-    if (!item || typeof item !== "object") {
-      throw new Error("Invalid daily menu item");
-    }
-
+  for (const dish of dishes) {
     const name =
-      typeof item.name === "string"
-        ? item.name.trim()
+      typeof dish === "string"
+        ? dish.trim()
+        : typeof dish?.name === "string"
+        ? dish.name.trim()
         : "";
 
     if (!name) {
-      throw new Error(
-        "Custom dish name is required"
-      );
+      return "Every dish must have a name.";
     }
 
     if (name.length > 100) {
-      throw new Error(
-        "Dish name cannot exceed 100 characters"
-      );
+      return "Dish names cannot exceed 100 characters.";
     }
 
-    const price = Number(item.price);
-
-    if (!Number.isFinite(price) || price < 1) {
-      throw new Error(
-        `Please provide a valid price for ${name}`
-      );
-    }
-
-    const normalizedName = name.toLowerCase();
-
-    if (customNames.has(normalizedName)) {
-      throw new Error(
-        `Duplicate custom dish: ${name}`
-      );
-    }
-
-    customNames.add(normalizedName);
-
-    const description =
-      typeof item.description === "string"
-        ? item.description.trim()
-        : "";
-
-    if (description.length > 500) {
-      throw new Error(
-        `Description for ${name} cannot exceed 500 characters`
-      );
-    }
-
-    const image = {
-      url:
-        typeof item.image?.url === "string"
-          ? item.image.url.trim()
-          : "",
-      publicId:
-        typeof item.image?.publicId === "string"
-          ? item.image.publicId.trim()
-          : "",
-    };
-
-    const preparedItem = {
-      name,
-      description,
-      price,
-      image,
-      foodType: normalizeFoodType(item.foodType),
-      available:
-        typeof item.available === "boolean"
-          ? item.available
-          : true,
-      source: "custom",
-    };
-
-    // Preserve embedded subdocument ID during updates
-    // when a valid existing ID is supplied.
-    if (
-      item._id &&
-      mongoose.isValidObjectId(item._id)
-    ) {
-      preparedItem._id = item._id;
-    }
-
-    preparedItems.push(preparedItem);
+    validDishes.push({ name });
   }
 
-  return preparedItems;
+  if (description && description.length > 500) {
+    return "Description cannot exceed 500 characters.";
+  }
+
+  if (
+    image !== undefined &&
+    image !== null &&
+    typeof image !== "object"
+  ) {
+    return "Invalid image information.";
+  }
+
+  const imageUrl = image?.url || "";
+
+  if (typeof imageUrl !== "string") {
+    return "Invalid image URL.";
+  }
+
+  if (imageUrl && imageUrl.length > 2000) {
+    return "Image URL is too long.";
+  }
+
+  return {
+    menuName: menuName.trim(),
+    description: description?.trim() || "",
+    dishes: validDishes,
+    price,
+    image: {
+      url: imageUrl.trim(),
+      publicId: image?.publicId || "",
+    },
+  };
 };
 
-// ==========================================
-// HELPER 5: POPULATE DAILY MENU
-// ==========================================
-
-const populateDailyMenu = (query) => {
-  return query.populate({
-    path: "items.foodItemId",
-    select:
-      "name description categoryId price foodType image isAvailable",
-  });
-};
-
-// ==========================================
+// ======================================================
 // 1. CREATE DAILY MENU
-// ==========================================
+// POST /api/shop/:shopId/daily-menus
+// ======================================================
 
 export const createDailyMenu = async (req, res) => {
   try {
-    const shopId = req.shop._id;
-    const { date, items, active } = req.body;
+    const { shopId } = req.params;
+    const { date } = req.body;
 
-    if (!date || !isValidDate(date)) {
+    if (!mongoose.isValidObjectId(shopId)) {
       return res.status(400).json({
         success: false,
-        message:
-          "Please provide a valid date in YYYY-MM-DD format",
+        message: "Invalid Shop ID.",
       });
     }
 
-    if (!Array.isArray(items) || items.length === 0) {
+    if (!isValidDate(date)) {
       return res.status(400).json({
         success: false,
-        message: "Please add at least one menu item",
+        message: "Please provide a valid menu date (YYYY-MM-DD).",
       });
     }
 
-    if (
-      active !== undefined &&
-      typeof active !== "boolean"
-    ) {
+    const validatedData = validateMenuData(req.body);
+
+    if (typeof validatedData === "string") {
       return res.status(400).json({
         success: false,
-        message: "Active must be true or false",
+        message: validatedData,
       });
     }
 
+    // Check whether menu already exists
     const existingMenu = await DailyMenu.findOne({
-      shopId,
+      shopId: req.shop._id,
       date,
     });
 
     if (existingMenu) {
       return res.status(409).json({
         success: false,
-        message:
-          "A daily menu already exists for this date",
+        message: "A menu already exists for this date. Please edit the existing menu.",
       });
     }
 
-    const validatedItems = await validateMenuItems(
-      items,
-      shopId
-    );
-
-    const dailyMenu = await DailyMenu.create({
-      shopId,
+    const menu = await DailyMenu.create({
+      shopId: req.shop._id,
       date,
-      items: validatedItems,
-      active:
-        active !== undefined ? active : true,
+      ...validatedData,
+      isActive: true,
     });
-
-    const populatedMenu = await populateDailyMenu(
-      DailyMenu.findById(dailyMenu._id)
-    );
 
     return res.status(201).json({
       success: true,
-      message: "Daily menu created successfully",
-      menu: populatedMenu,
+      message: "Daily tiffin menu created successfully.",
+      data: menu,
     });
+
   } catch (error) {
-    console.error("Create Daily Menu Error:", error);
+    console.error("Create daily menu error:", error);
 
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message:
-          "A daily menu already exists for this date",
+        message: "A menu already exists for this date.",
       });
     }
-
-    return res.status(400).json({
-      success: false,
-      message:
-        error.message || "Unable to create daily menu",
-    });
-  }
-};
-
-// ==========================================
-// 2. GET MONTHLY CALENDAR MENUS
-// ==========================================
-
-export const getMonthlyDailyMenus = async (req, res) => {
-  try {
-    const shopId = req.shop._id;
-    const { month } = req.query;
-
-    if (!month || !isValidMonth(month)) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide month in YYYY-MM format",
-      });
-    }
-
-    const startDate = `${month}-01`;
-
-    const [year, monthNumber] = month
-      .split("-")
-      .map(Number);
-
-    const lastDay = new Date(
-      Date.UTC(year, monthNumber, 0)
-    ).getUTCDate();
-
-    const endDate = `${month}-${String(lastDay).padStart(
-      2,
-      "0"
-    )}`;
-
-    const menus = await DailyMenu.find({
-      shopId,
-      date: {
-        $gte: startDate,
-        $lte: endDate,
-      },
-    })
-      .select("date active items createdAt updatedAt")
-      .sort({ date: 1 })
-      .lean();
-
-    const calendarMenus = menus.map((menu) => ({
-      _id: menu._id,
-      date: menu.date,
-      active: menu.active,
-      itemCount: menu.items.length,
-      availableCount: menu.items.filter(
-        (item) => item.available
-      ).length,
-      createdAt: menu.createdAt,
-      updatedAt: menu.updatedAt,
-    }));
-
-    return res.status(200).json({
-      success: true,
-      month,
-      totalMenus: calendarMenus.length,
-      menus: calendarMenus,
-    });
-  } catch (error) {
-    console.error(
-      "Get Monthly Daily Menus Error:",
-      error
-    );
 
     return res.status(500).json({
       success: false,
-      message: "Unable to fetch monthly daily menus",
+      message: "Server error while creating daily menu.",
     });
   }
 };
 
-// ==========================================
-// 3. GET MENU FOR PARTICULAR DATE
-// ==========================================
+// ======================================================
+// 2. GET MONTHLY MENUS
+// GET /api/shop/:shopId/daily-menus?month=YYYY-MM
+// ======================================================
+
+export const getMonthlyMenus = async (req, res) => {
+  try {
+    const { shopId } = req.params;
+    const { month } = req.query;
+
+    if (!mongoose.isValidObjectId(shopId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Shop ID.",
+      });
+    }
+
+    if (!isValidMonth(month)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid month (YYYY-MM).",
+      });
+    }
+
+    const menus = await DailyMenu.find({
+      shopId: req.shop._id,
+      date: {
+        $regex: `^${month}-`,
+      },
+    }).sort({ date: 1 });
+
+    return res.status(200).json({
+      success: true,
+      count: menus.length,
+      data: {
+        menus,
+      },
+    });
+
+  } catch (error) {
+    console.error("Get monthly menus error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error while fetching monthly menus.",
+    });
+  }
+};
+
+// ======================================================
+// 3. GET MENU FOR SELECTED DATE
+// GET /api/shop/:shopId/daily-menus/:date
+// ======================================================
 
 export const getDailyMenuByDate = async (req, res) => {
   try {
-    const shopId = req.shop._id;
-    const { date } = req.params;
+    const { shopId, date } = req.params;
+
+    if (!mongoose.isValidObjectId(shopId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Shop ID.",
+      });
+    }
 
     if (!isValidDate(date)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid date. Use YYYY-MM-DD format",
-      });
-    }
-
-    const menu = await populateDailyMenu(
-      DailyMenu.findOne({
-        shopId,
-        date,
-      })
-    );
-
-    if (!menu) {
-      return res.status(404).json({
-        success: false,
-        message: "No daily menu found for this date",
-        menu: null,
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Daily menu fetched successfully",
-      menu,
-    });
-  } catch (error) {
-    console.error("Get Daily Menu Error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to fetch daily menu",
-    });
-  }
-};
-
-// ==========================================
-// 4. UPDATE DAILY MENU
-// ==========================================
-
-export const updateDailyMenu = async (req, res) => {
-  try {
-    const shopId = req.shop._id;
-    const { date } = req.params;
-    const { items, active } = req.body;
-
-    if (!isValidDate(date)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid date. Use YYYY-MM-DD format",
-      });
-    }
-
-    if (
-      items === undefined &&
-      active === undefined
-    ) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Please provide items or active status to update",
-      });
-    }
-
-    if (
-      active !== undefined &&
-      typeof active !== "boolean"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Active must be true or false",
+        message: "Invalid date format. Use YYYY-MM-DD.",
       });
     }
 
     const menu = await DailyMenu.findOne({
-      shopId,
+      shopId: req.shop._id,
       date,
     });
 
     if (!menu) {
       return res.status(404).json({
         success: false,
-        message: "Daily menu not found for this date",
+        message: "No daily menu found for this date.",
       });
     }
 
-    if (items !== undefined) {
-      if (!Array.isArray(items)) {
-        return res.status(400).json({
-          success: false,
-          message: "Items must be an array",
-        });
-      }
-
-      const validatedItems = await validateMenuItems(
-        items,
-        shopId
-      );
-
-      menu.items = validatedItems;
-    }
-
-    if (active !== undefined) {
-      menu.active = active;
-    }
-
-    await menu.save();
-
-    const populatedMenu = await populateDailyMenu(
-      DailyMenu.findById(menu._id)
-    );
-
     return res.status(200).json({
       success: true,
-      message: "Daily menu updated successfully",
-      menu: populatedMenu,
+      data: menu,
     });
-  } catch (error) {
-    console.error("Update Daily Menu Error:", error);
 
-    return res.status(400).json({
+  } catch (error) {
+    console.error("Get daily menu error:", error);
+
+    return res.status(500).json({
       success: false,
-      message:
-        error.message || "Unable to update daily menu",
+      message: "Server error while fetching daily menu.",
     });
   }
 };
 
-// ==========================================
-// 5. ACTIVATE / DEACTIVATE DAILY MENU
-// ==========================================
+// ======================================================
+// 4. UPDATE DAILY MENU
+// PUT /api/shop/:shopId/daily-menus/:date
+// ======================================================
 
-export const toggleDailyMenuStatus = async (req, res) => {
+export const updateDailyMenu = async (req, res) => {
   try {
-    const shopId = req.shop._id;
-    const { date } = req.params;
-    const { active } = req.body;
+    const { shopId, date } = req.params;
+
+    if (!mongoose.isValidObjectId(shopId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Shop ID.",
+      });
+    }
 
     if (!isValidDate(date)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid date. Use YYYY-MM-DD format",
+        message: "Invalid date format.",
       });
     }
 
-    if (typeof active !== "boolean") {
+    const validatedData = validateMenuData(req.body);
+
+    if (typeof validatedData === "string") {
       return res.status(400).json({
         success: false,
-        message:
-          "Please provide active as true or false",
+        message: validatedData,
       });
     }
 
     const menu = await DailyMenu.findOneAndUpdate(
-      { shopId, date },
-      { $set: { active } },
+      {
+        shopId: req.shop._id,
+        date,
+      },
+      {
+        $set: validatedData,
+      },
       {
         new: true,
         runValidators: true,
@@ -612,227 +359,143 @@ export const toggleDailyMenuStatus = async (req, res) => {
     if (!menu) {
       return res.status(404).json({
         success: false,
-        message: "Daily menu not found for this date",
+        message: "Daily menu not found for this date.",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: active
-        ? "Daily menu activated successfully"
-        : "Daily menu deactivated successfully",
-      menu,
+      message: "Daily menu updated successfully.",
+      data: menu,
     });
+
   } catch (error) {
-    console.error(
-      "Toggle Daily Menu Status Error:",
-      error
-    );
+    console.error("Update daily menu error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to change daily menu status",
+      message: "Server error while updating daily menu.",
     });
   }
 };
 
-// ==========================================
-// 6. TOGGLE INDIVIDUAL ITEM AVAILABILITY
-// Uses embedded menu item _id
-// ==========================================
+// ======================================================
+// 5. ACTIVATE / DEACTIVATE DAILY MENU
+// PATCH /api/shop/:shopId/daily-menus/:date/status
+// ======================================================
 
-export const toggleDailyMenuItemAvailability = async (
-  req,
-  res
-) => {
+export const updateDailyMenuStatus = async (req, res) => {
   try {
-    const shopId = req.shop._id;
-    const { date, menuItemId } = req.params;
-    const { available } = req.body;
+    const { shopId, date } = req.params;
+    const { isActive } = req.body;
+
+    if (!mongoose.isValidObjectId(shopId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Shop ID.",
+      });
+    }
 
     if (!isValidDate(date)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid date. Use YYYY-MM-DD format",
+        message: "Invalid date format.",
       });
     }
 
-    if (!mongoose.isValidObjectId(menuItemId)) {
+    if (typeof isActive !== "boolean") {
       return res.status(400).json({
         success: false,
-        message: "Invalid daily menu item ID",
+        message: "isActive must be true or false.",
       });
     }
 
-    if (typeof available !== "boolean") {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Please provide available as true or false",
-      });
-    }
-
-    const menu = await DailyMenu.findOne({
-      shopId,
-      date,
-    });
+    const menu = await DailyMenu.findOneAndUpdate(
+      {
+        shopId: req.shop._id,
+        date,
+      },
+      {
+        $set: { isActive },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
     if (!menu) {
       return res.status(404).json({
         success: false,
-        message: "Daily menu not found",
+        message: "Daily menu not found.",
       });
     }
-
-    const menuItem = menu.items.id(menuItemId);
-
-    if (!menuItem) {
-      return res.status(404).json({
-        success: false,
-        message: "Menu item not found for this date",
-      });
-    }
-
-    menuItem.available = available;
-
-    await menu.save();
-
-    const populatedMenu = await populateDailyMenu(
-      DailyMenu.findById(menu._id)
-    );
 
     return res.status(200).json({
       success: true,
-      message: available
-        ? "Menu item marked as available"
-        : "Menu item marked as unavailable",
-      menu: populatedMenu,
+      message: isActive
+        ? "Daily menu activated successfully."
+        : "Daily menu deactivated successfully.",
+      data: menu,
     });
+
   } catch (error) {
-    console.error(
-      "Toggle Daily Menu Item Availability Error:",
-      error
-    );
+    console.error("Update daily menu status error:", error);
 
     return res.status(500).json({
       success: false,
-      message:
-        "Unable to update menu item availability",
+      message: "Server error while updating menu status.",
     });
   }
 };
 
-// ==========================================
-// 7. DELETE INDIVIDUAL ITEM FROM DAILY MENU
-// Uses embedded menu item _id
-// ==========================================
-
-export const deleteDailyMenuItem = async (req, res) => {
-  try {
-    const shopId = req.shop._id;
-    const { date, menuItemId } = req.params;
-
-    if (!isValidDate(date)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid date. Use YYYY-MM-DD format",
-      });
-    }
-
-    if (!mongoose.isValidObjectId(menuItemId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid daily menu item ID",
-      });
-    }
-
-    const menu = await DailyMenu.findOne({
-      shopId,
-      date,
-    });
-
-    if (!menu) {
-      return res.status(404).json({
-        success: false,
-        message: "Daily menu not found",
-      });
-    }
-
-    const menuItem = menu.items.id(menuItemId);
-
-    if (!menuItem) {
-      return res.status(404).json({
-        success: false,
-        message: "Menu item not found for this date",
-      });
-    }
-
-    menuItem.deleteOne();
-
-    await menu.save();
-
-    const populatedMenu = await populateDailyMenu(
-      DailyMenu.findById(menu._id)
-    );
-
-    return res.status(200).json({
-      success: true,
-      message:
-        "Menu item removed from daily menu successfully",
-      menu: populatedMenu,
-    });
-  } catch (error) {
-    console.error(
-      "Delete Daily Menu Item Error:",
-      error
-    );
-
-    return res.status(500).json({
-      success: false,
-      message:
-        "Unable to remove menu item from daily menu",
-    });
-  }
-};
-
-// ==========================================
-// 8. DELETE COMPLETE DAILY MENU
-// ==========================================
+// ======================================================
+// 6. DELETE DAILY MENU
+// DELETE /api/shop/:shopId/daily-menus/:date
+// ======================================================
 
 export const deleteDailyMenu = async (req, res) => {
   try {
-    const shopId = req.shop._id;
-    const { date } = req.params;
+    const { shopId, date } = req.params;
+
+    if (!mongoose.isValidObjectId(shopId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Shop ID.",
+      });
+    }
 
     if (!isValidDate(date)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid date. Use YYYY-MM-DD format",
+        message: "Invalid date format.",
       });
     }
 
     const menu = await DailyMenu.findOneAndDelete({
-      shopId,
+      shopId: req.shop._id,
       date,
     });
 
     if (!menu) {
       return res.status(404).json({
         success: false,
-        message: "Daily menu not found for this date",
+        message: "Daily menu not found.",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Complete daily menu deleted successfully",
+      message: "Daily menu deleted successfully.",
+      data: menu,
     });
+
   } catch (error) {
-    console.error("Delete Daily Menu Error:", error);
+    console.error("Delete daily menu error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to delete daily menu",
+      message: "Server error while deleting daily menu.",
     });
   }
 };

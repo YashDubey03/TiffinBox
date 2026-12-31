@@ -32,13 +32,11 @@ import {
 
 
 import {
-    createDailyMenu,
-  getMonthlyDailyMenus,
+   createDailyMenu,
+  getMonthlyMenus,
   getDailyMenuByDate,
   updateDailyMenu,
-  toggleDailyMenuStatus,
-  toggleDailyMenuItemAvailability,
-  deleteDailyMenuItem,
+  updateDailyMenuStatus,
   deleteDailyMenu,
 }  from "../controllers/shop/dailyMenuController.js"
 
@@ -299,8 +297,7 @@ router.delete(
 
 // -------------------------------------- DAILY MENU ROUTES -------------------------------
 
-
-// 1. CREATE DAILY MENU
+// CREATE DAILY MENU
 router.post(
   "/:shopId/daily-menus",
   protect,
@@ -309,16 +306,16 @@ router.post(
   createDailyMenu
 );
 
-// 2. GET MONTHLY CALENDAR MENUS
+// GET MONTHLY MENUS
 router.get(
   "/:shopId/daily-menus",
   protect,
   authorizeRoles("shop"),
   requireApprovedShop,
-  getMonthlyDailyMenus
+  getMonthlyMenus
 );
 
-// 3. GET MENU FOR PARTICULAR DATE
+// GET MENU FOR SELECTED DATE
 router.get(
   "/:shopId/daily-menus/:date",
   protect,
@@ -327,7 +324,7 @@ router.get(
   getDailyMenuByDate
 );
 
-// 4. UPDATE DAILY MENU
+// UPDATE DAILY MENU
 router.put(
   "/:shopId/daily-menus/:date",
   protect,
@@ -336,34 +333,16 @@ router.put(
   updateDailyMenu
 );
 
-// 5. ACTIVATE / DEACTIVATE DAILY MENU
+// ACTIVATE / DEACTIVATE MENU
 router.patch(
   "/:shopId/daily-menus/:date/status",
   protect,
   authorizeRoles("shop"),
   requireApprovedShop,
-  toggleDailyMenuStatus
+  updateDailyMenuStatus
 );
 
-// 6. TOGGLE INDIVIDUAL MENU ITEM AVAILABILITY
-router.patch(
-  "/:shopId/daily-menus/:date/items/:menuItemId",
-  protect,
-  authorizeRoles("shop"),
-  requireApprovedShop,
-  toggleDailyMenuItemAvailability
-);
-
-// 7. DELETE INDIVIDUAL MENU ITEM
-router.delete(
-  "/:shopId/daily-menus/:date/items/:menuItemId",
-  protect,
-  authorizeRoles("shop"),
-  requireApprovedShop,
-  deleteDailyMenuItem
-);
-
-// 8. DELETE COMPLETE DAILY MENU
+// DELETE DAILY MENU
 router.delete(
   "/:shopId/daily-menus/:date",
   protect,
