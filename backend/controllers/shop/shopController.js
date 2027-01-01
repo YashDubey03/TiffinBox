@@ -8,7 +8,7 @@ import {
 } from "../../config/cloudinary.js";
 import { cloudinary } from "../../config/cloudinary.js";
 
-import Category from "../../models/category.js";
+import Category from "../../models/Category.js";
 import FoodItem from "../../models/FoodItem.js";
 
 //CREATE SHOP

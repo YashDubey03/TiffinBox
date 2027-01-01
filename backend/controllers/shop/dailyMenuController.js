@@ -21,6 +21,10 @@ const isValidDate = (date) => {
   );
 };
 
+// ======================================================
+// MONTH VALIDATION
+// ======================================================
+
 const isValidMonth = (month) => {
   if (typeof month !== "string") return false;
 
@@ -38,6 +42,18 @@ const isValidMonth = (month) => {
 };
 
 // ======================================================
+// MEAL TYPE VALIDATION
+// ======================================================
+
+const isValidMealType = (mealType) => {
+  return ["lunch", "dinner"].includes(
+    typeof mealType === "string"
+      ? mealType.toLowerCase()
+      : ""
+  );
+};
+
+// ======================================================
 // VALIDATE MENU DATA
 // ======================================================
 
@@ -47,7 +63,6 @@ const validateMenuData = (body) => {
     description,
     dishes,
     price,
-    image,
   } = body;
 
   if (
@@ -105,33 +120,11 @@ const validateMenuData = (body) => {
     return "Description cannot exceed 500 characters.";
   }
 
-  if (
-    image !== undefined &&
-    image !== null &&
-    typeof image !== "object"
-  ) {
-    return "Invalid image information.";
-  }
-
-  const imageUrl = image?.url || "";
-
-  if (typeof imageUrl !== "string") {
-    return "Invalid image URL.";
-  }
-
-  if (imageUrl && imageUrl.length > 2000) {
-    return "Image URL is too long.";
-  }
-
   return {
     menuName: menuName.trim(),
     description: description?.trim() || "",
     dishes: validDishes,
     price,
-    image: {
-      url: imageUrl.trim(),
-      publicId: image?.publicId || "",
-    },
   };
 };
 
@@ -143,7 +136,7 @@ const validateMenuData = (body) => {
 export const createDailyMenu = async (req, res) => {
   try {
     const { shopId } = req.params;
-    const { date } = req.body;
+    const { date, mealType } = req.body;
 
     if (!mongoose.isValidObjectId(shopId)) {
       return res.status(400).json({
@@ -159,6 +152,15 @@ export const createDailyMenu = async (req, res) => {
       });
     }
 
+    if (!isValidMealType(mealType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Meal type must be lunch or dinner.",
+      });
+    }
+
+    const normalizedMealType = mealType.toLowerCase();
+
     const validatedData = validateMenuData(req.body);
 
     if (typeof validatedData === "string") {
@@ -168,29 +170,31 @@ export const createDailyMenu = async (req, res) => {
       });
     }
 
-    // Check whether menu already exists
+    // Check same shop + date + meal type
     const existingMenu = await DailyMenu.findOne({
       shopId: req.shop._id,
       date,
+      mealType: normalizedMealType,
     });
 
     if (existingMenu) {
       return res.status(409).json({
         success: false,
-        message: "A menu already exists for this date. Please edit the existing menu.",
+        message: `A ${normalizedMealType} menu already exists for this date.`,
       });
     }
 
     const menu = await DailyMenu.create({
       shopId: req.shop._id,
       date,
+      mealType: normalizedMealType,
       ...validatedData,
       isActive: true,
     });
 
     return res.status(201).json({
       success: true,
-      message: "Daily tiffin menu created successfully.",
+      message: `${normalizedMealType} menu created successfully.`,
       data: menu,
     });
 
@@ -200,7 +204,7 @@ export const createDailyMenu = async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "A menu already exists for this date.",
+        message: "A menu already exists for this date and meal type.",
       });
     }
 
@@ -240,7 +244,10 @@ export const getMonthlyMenus = async (req, res) => {
       date: {
         $regex: `^${month}-`,
       },
-    }).sort({ date: 1 });
+    }).sort({
+      date: 1,
+      mealType: 1,
+    });
 
     return res.status(200).json({
       success: true,
@@ -261,13 +268,13 @@ export const getMonthlyMenus = async (req, res) => {
 };
 
 // ======================================================
-// 3. GET MENU FOR SELECTED DATE
-// GET /api/shop/:shopId/daily-menus/:date
+// 3. GET MENU BY DATE AND MEAL TYPE
+// GET /api/shop/:shopId/daily-menus/:date/:mealType
 // ======================================================
 
 export const getDailyMenuByDate = async (req, res) => {
   try {
-    const { shopId, date } = req.params;
+    const { shopId, date, mealType } = req.params;
 
     if (!mongoose.isValidObjectId(shopId)) {
       return res.status(400).json({
@@ -283,15 +290,23 @@ export const getDailyMenuByDate = async (req, res) => {
       });
     }
 
+    if (!isValidMealType(mealType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Meal type must be lunch or dinner.",
+      });
+    }
+
     const menu = await DailyMenu.findOne({
       shopId: req.shop._id,
       date,
+      mealType: mealType.toLowerCase(),
     });
 
     if (!menu) {
       return res.status(404).json({
         success: false,
-        message: "No daily menu found for this date.",
+        message: `No ${mealType} menu found for this date.`,
       });
     }
 
@@ -312,12 +327,12 @@ export const getDailyMenuByDate = async (req, res) => {
 
 // ======================================================
 // 4. UPDATE DAILY MENU
-// PUT /api/shop/:shopId/daily-menus/:date
+// PUT /api/shop/:shopId/daily-menus/:date/:mealType
 // ======================================================
 
 export const updateDailyMenu = async (req, res) => {
   try {
-    const { shopId, date } = req.params;
+    const { shopId, date, mealType } = req.params;
 
     if (!mongoose.isValidObjectId(shopId)) {
       return res.status(400).json({
@@ -330,6 +345,13 @@ export const updateDailyMenu = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Invalid date format.",
+      });
+    }
+
+    if (!isValidMealType(mealType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Meal type must be lunch or dinner.",
       });
     }
 
@@ -346,6 +368,7 @@ export const updateDailyMenu = async (req, res) => {
       {
         shopId: req.shop._id,
         date,
+        mealType: mealType.toLowerCase(),
       },
       {
         $set: validatedData,
@@ -359,7 +382,7 @@ export const updateDailyMenu = async (req, res) => {
     if (!menu) {
       return res.status(404).json({
         success: false,
-        message: "Daily menu not found for this date.",
+        message: "Daily menu not found for this date and meal type.",
       });
     }
 
@@ -381,12 +404,12 @@ export const updateDailyMenu = async (req, res) => {
 
 // ======================================================
 // 5. ACTIVATE / DEACTIVATE DAILY MENU
-// PATCH /api/shop/:shopId/daily-menus/:date/status
+// PATCH /api/shop/:shopId/daily-menus/:date/:mealType/status
 // ======================================================
 
 export const updateDailyMenuStatus = async (req, res) => {
   try {
-    const { shopId, date } = req.params;
+    const { shopId, date, mealType } = req.params;
     const { isActive } = req.body;
 
     if (!mongoose.isValidObjectId(shopId)) {
@@ -403,6 +426,13 @@ export const updateDailyMenuStatus = async (req, res) => {
       });
     }
 
+    if (!isValidMealType(mealType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Meal type must be lunch or dinner.",
+      });
+    }
+
     if (typeof isActive !== "boolean") {
       return res.status(400).json({
         success: false,
@@ -414,6 +444,7 @@ export const updateDailyMenuStatus = async (req, res) => {
       {
         shopId: req.shop._id,
         date,
+        mealType: mealType.toLowerCase(),
       },
       {
         $set: { isActive },
@@ -451,12 +482,12 @@ export const updateDailyMenuStatus = async (req, res) => {
 
 // ======================================================
 // 6. DELETE DAILY MENU
-// DELETE /api/shop/:shopId/daily-menus/:date
+// DELETE /api/shop/:shopId/daily-menus/:date/:mealType
 // ======================================================
 
 export const deleteDailyMenu = async (req, res) => {
   try {
-    const { shopId, date } = req.params;
+    const { shopId, date, mealType } = req.params;
 
     if (!mongoose.isValidObjectId(shopId)) {
       return res.status(400).json({
@@ -472,9 +503,17 @@ export const deleteDailyMenu = async (req, res) => {
       });
     }
 
+    if (!isValidMealType(mealType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Meal type must be lunch or dinner.",
+      });
+    }
+
     const menu = await DailyMenu.findOneAndDelete({
       shopId: req.shop._id,
       date,
+      mealType: mealType.toLowerCase(),
     });
 
     if (!menu) {

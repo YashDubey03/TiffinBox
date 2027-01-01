@@ -297,6 +297,7 @@ router.delete(
 
 // -------------------------------------- DAILY MENU ROUTES -------------------------------
 
+
 // CREATE DAILY MENU
 router.post(
   "/:shopId/daily-menus",
@@ -315,9 +316,9 @@ router.get(
   getMonthlyMenus
 );
 
-// GET MENU FOR SELECTED DATE
+// GET MENU FOR SELECTED DATE + MEAL TYPE
 router.get(
-  "/:shopId/daily-menus/:date",
+  "/:shopId/daily-menus/:date/:mealType",
   protect,
   authorizeRoles("shop"),
   requireApprovedShop,
@@ -326,7 +327,7 @@ router.get(
 
 // UPDATE DAILY MENU
 router.put(
-  "/:shopId/daily-menus/:date",
+  "/:shopId/daily-menus/:date/:mealType",
   protect,
   authorizeRoles("shop"),
   requireApprovedShop,
@@ -335,7 +336,7 @@ router.put(
 
 // ACTIVATE / DEACTIVATE MENU
 router.patch(
-  "/:shopId/daily-menus/:date/status",
+  "/:shopId/daily-menus/:date/:mealType/status",
   protect,
   authorizeRoles("shop"),
   requireApprovedShop,
@@ -344,7 +345,7 @@ router.patch(
 
 // DELETE DAILY MENU
 router.delete(
-  "/:shopId/daily-menus/:date",
+  "/:shopId/daily-menus/:date/:mealType",
   protect,
   authorizeRoles("shop"),
   requireApprovedShop,

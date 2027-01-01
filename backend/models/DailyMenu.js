@@ -1,22 +1,49 @@
-
 import mongoose from "mongoose";
+
+// ==========================================
+// DISH SUB-SCHEMA
+// ==========================================
+
+const dishSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+  },
+  { _id: false }
+);
+
+// ==========================================
+// DAILY MENU SCHEMA
+// ==========================================
 
 const dailyMenuSchema = new mongoose.Schema(
   {
-    // Shop reference
     shopId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Shop",
       required: true,
-      index: true,
     },
 
-    // Menu date stored as YYYY-MM-DD
-    // String avoids timezone-related date shifting.
     date: {
       type: String,
       required: true,
-      match: /^\d{4}-\d{2}-\d{2}$/,
+      trim: true,
+      match: [
+        /^\d{4}-\d{2}-\d{2}$/,
+        "Please provide date in YYYY-MM-DD format",
+      ],
+    },
+
+    // Separate Lunch and Dinner menus
+    mealType: {
+      type: String,
+      enum: ["lunch", "dinner"],
+      required: true,
+      lowercase: true,
+      trim: true,
     },
 
     menuName: {
@@ -28,41 +55,26 @@ const dailyMenuSchema = new mongoose.Schema(
 
     description: {
       type: String,
+      default: "",
       trim: true,
       maxlength: 500,
-      default: "",
     },
 
-    // Manually entered dishes
-    dishes: [
-      {
-        name: {
-          type: String,
-          required: true,
-          trim: true,
-          maxlength: 100,
+    dishes: {
+      type: [dishSchema],
+      required: true,
+      validate: {
+        validator: function (dishes) {
+          return Array.isArray(dishes) && dishes.length > 0;
         },
+        message: "At least one dish is required",
       },
-    ],
+    },
 
-    // Complete tiffin price
     price: {
       type: Number,
       required: true,
-      min: 1,
-    },
-
-    // Optional image URL
-    image: {
-      url: {
-        type: String,
-        default: "",
-        trim: true,
-      },
-      publicId: {
-        type: String,
-        default: "",
-      },
+      min: [1, "Price must be at least 1"],
     },
 
     isActive: {
@@ -75,15 +87,23 @@ const dailyMenuSchema = new mongoose.Schema(
   }
 );
 
-// Only one menu per shop per date
+// ==========================================
+// UNIQUE INDEX
+// One Lunch + One Dinner per shop per date
+// ==========================================
+
 dailyMenuSchema.index(
-  { shopId: 1, date: 1 },
-  { unique: true }
+  { shopId: 1, date: 1, mealType: 1 },
+  {
+    unique: true,
+    name: "unique_shop_date_mealType",
+  }
 );
 
-const DailyMenu = mongoose.model(
-  "DailyMenu",
-  dailyMenuSchema
-);
+// ==========================================
+// MODEL
+// ==========================================
+
+const DailyMenu = mongoose.model("DailyMenu", dailyMenuSchema);
 
 export default DailyMenu;
