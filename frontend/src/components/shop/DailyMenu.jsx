@@ -1,5 +1,4 @@
-
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
   CalendarDays,
@@ -14,7 +13,6 @@ import {
   Clock,
   LoaderCircle,
   Pencil,
-  ImagePlus,
   RefreshCw,
   ChefHat,
   Power,
@@ -49,55 +47,40 @@ const formatDisplayDate = (value) =>
     year: "numeric",
   });
 
-// ======================================================
-// API RESPONSE HELPERS
-// ======================================================
-
-const getResponseData = (response) => {
-  const body = response?.data;
-
-  if (body?.data !== undefined) {
-    return body.data;
-  }
-
-  return body ?? {};
-};
-
-const getArray = (response, keys = []) => {
-  const data = getResponseData(response);
-
-  if (Array.isArray(data)) return data;
-
-  for (const key of keys) {
-    if (Array.isArray(data?.[key])) {
-      return data[key];
-    }
-  }
-
-  return [];
-};
-
 const getError = (error, fallback) =>
   error?.response?.data?.message ||
   error?.message ||
   fallback;
 
-const extractMenu = (response) => {
-  let data = getResponseData(response);
+const extractResponseData = (response) => {
+  const body = response?.data;
 
-  if (data?.menu !== undefined) {
-    data = data.menu;
-  }
+  if (body?.data !== undefined) return body.data;
 
-  if (data?.dailyMenu !== undefined) {
-    data = data.dailyMenu;
-  }
+  return body || {};
+};
+
+const extractMenuArray = (response) => {
+  const data = extractResponseData(response);
+
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.menus)) return data.menus;
+  if (Array.isArray(data?.dailyMenus)) return data.dailyMenus;
+
+  return [];
+};
+
+const extractSingleMenu = (response) => {
+  let data = extractResponseData(response);
+
+  if (data?.menu !== undefined) data = data.menu;
+  if (data?.dailyMenu !== undefined) data = data.dailyMenu;
 
   return data;
 };
 
 // ======================================================
-// MENU NORMALIZER
+// MENU HELPERS
 // ======================================================
 
 const normalizeMenu = (menu) => {
@@ -105,21 +88,15 @@ const normalizeMenu = (menu) => {
 
   return {
     ...menu,
-
     dishes: Array.isArray(menu.dishes)
       ? menu.dishes
           .map((dish) =>
-            typeof dish === "string"
-              ? dish
-              : dish?.name || ""
+            typeof dish === "string" ? dish : dish?.name || ""
           )
           .filter(Boolean)
       : [],
-
     price: Number(menu.price || 0),
-
     isActive: menu.isActive ?? true,
-
     image:
       typeof menu.image === "string"
         ? { url: menu.image, publicId: "" }
@@ -127,12 +104,11 @@ const normalizeMenu = (menu) => {
   };
 };
 
-// ======================================================
-// EMPTY FORM
-// ======================================================
-
-const createEmptyForm = () => ({
-  menuName: "Regular Lunch Tiffin",
+const createEmptyForm = (mealType = "lunch") => ({
+  menuName:
+    mealType === "lunch"
+      ? "Regular Lunch Tiffin"
+      : "Regular Dinner Tiffin",
   description: "",
   dishes: [""],
   price: "",
@@ -149,26 +125,25 @@ export default function DailyMenu() {
   const today = new Date();
 
   const [menus, setMenus] = useState({});
-
-  const [selectedDate, setSelectedDate] = useState(
-    formatDate(today)
-  );
+  const [selectedDate, setSelectedDate] = useState(formatDate(today));
 
   const [calendarDate, setCalendarDate] = useState(
     new Date(today.getFullYear(), today.getMonth(), 1)
   );
 
+  const [selectedMealType, setSelectedMealType] = useState("lunch");
+
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState("add");
 
-  const [form, setForm] = useState(createEmptyForm());
+  const [form, setForm] = useState(createEmptyForm("lunch"));
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [savedMessage, setSavedMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
 
   // ======================================================
   // DERIVED DATA
@@ -178,17 +153,20 @@ export default function DailyMenu() {
     calendarDate.getMonth() + 1
   ).padStart(2, "0")}`;
 
-  const selectedMenu = menus[selectedDate] || null;
+  const selectedMenu = menus[selectedDate]?.[selectedMealType] || null;
+
   const selectedItems = selectedMenu?.dishes || [];
 
   const totalItems = selectedItems.length;
 
-  const activeDays = Object.values(menus).filter(
-    (menu) => menu?.isActive && menu?.dishes?.length > 0
-  ).length;
+  const allMenus = Object.values(menus).flatMap((day) =>
+    [day?.lunch, day?.dinner].filter(Boolean)
+  );
 
-  const inactiveDays = Object.values(menus).filter(
-    (menu) => menu && !menu.isActive && menu.dishes?.length > 0
+  const activeMenus = allMenus.filter((menu) => menu.isActive).length;
+
+  const inactiveMenus = allMenus.filter(
+    (menu) => !menu.isActive
   ).length;
 
   const totalValue = Number(selectedMenu?.price || 0);
@@ -199,37 +177,37 @@ export default function DailyMenu() {
   // ======================================================
 
   const fetchMonthlyMenus = useCallback(async () => {
-    if (!shopId) return {};
+    if (!shopId) return;
 
     try {
       const response = await axiosInstance.get(
         `/shop/${shopId}/daily-menus`,
         {
-          params: {
-            month: monthKey,
-          },
+          params: { month: monthKey },
         }
       );
 
-      const records = getArray(response, [
-        "menus",
-        "dailyMenus",
-      ]);
-
+      const records = extractMenuArray(response);
       const mappedMenus = {};
 
-      records.forEach((menu) => {
-        if (!menu?.date) return;
+      records.forEach((record) => {
+        if (!record?.date) return;
 
-        const date = String(menu.date).slice(0, 10);
-        const normalized = normalizeMenu(menu);
+        const date = String(record.date).slice(0, 10);
+        const mealType = record.mealType;
 
-        if (normalized) {
-          mappedMenus[date] = normalized;
+        if (!["lunch", "dinner"].includes(mealType)) return;
+
+        if (!mappedMenus[date]) {
+          mappedMenus[date] = {
+            lunch: null,
+            dinner: null,
+          };
         }
+
+        mappedMenus[date][mealType] = normalizeMenu(record);
       });
 
-      // Remove old records for this month before replacing them.
       setMenus((previous) => {
         const updated = { ...previous };
 
@@ -246,8 +224,6 @@ export default function DailyMenu() {
       });
 
       console.log("Monthly daily menus:", records);
-
-      return mappedMenus;
     } catch (error) {
       console.error(
         "Monthly menus error:",
@@ -257,37 +233,43 @@ export default function DailyMenu() {
       setErrorMessage(
         getError(error, "Unable to load monthly menus.")
       );
-
-      return {};
     }
   }, [shopId, monthKey]);
 
   // ======================================================
-  // FETCH SELECTED DATE MENU
-  // GET /shop/:shopId/daily-menus/:date
+  // FETCH SELECTED DATE + MEAL MENU
+  // GET /shop/:shopId/daily-menus/:date/:mealType
   // ======================================================
 
   const fetchSelectedMenu = useCallback(async () => {
-    if (!shopId || !selectedDate) return;
+    if (!shopId || !selectedDate || !selectedMealType) return;
 
     try {
       const response = await axiosInstance.get(
-        `/shop/${shopId}/daily-menus/${selectedDate}`
+        `/shop/${shopId}/daily-menus/${selectedDate}/${selectedMealType}`
       );
 
-      const menu = normalizeMenu(extractMenu(response));
+      const menu = normalizeMenu(extractSingleMenu(response));
 
       setMenus((previous) => ({
         ...previous,
-        [selectedDate]: menu,
+        [selectedDate]: {
+          lunch: previous[selectedDate]?.lunch || null,
+          dinner: previous[selectedDate]?.dinner || null,
+          [selectedMealType]: menu,
+        },
       }));
 
-      console.log("Selected date menu:", menu);
+      console.log("Selected menu:", menu);
     } catch (error) {
       if (error.response?.status === 404) {
         setMenus((previous) => ({
           ...previous,
-          [selectedDate]: null,
+          [selectedDate]: {
+            lunch: previous[selectedDate]?.lunch || null,
+            dinner: previous[selectedDate]?.dinner || null,
+            [selectedMealType]: null,
+          },
         }));
 
         return;
@@ -302,7 +284,7 @@ export default function DailyMenu() {
         getError(error, "Unable to load selected menu.")
       );
     }
-  }, [shopId, selectedDate]);
+  }, [shopId, selectedDate, selectedMealType]);
 
   // ======================================================
   // INITIAL LOAD AND MONTH CHANGE
@@ -322,7 +304,6 @@ export default function DailyMenu() {
 
     const loadMenus = async () => {
       setLoading(true);
-
       await fetchMonthlyMenus();
 
       if (!cancelled) {
@@ -335,22 +316,128 @@ export default function DailyMenu() {
     return () => {
       cancelled = true;
     };
-  }, [shopId, monthKey, fetchMonthlyMenus]);
+  }, [shopId, fetchMonthlyMenus]);
 
   // ======================================================
-  // SELECTED DATE CHANGE
+  // SELECTED DATE OR MEAL CHANGE
   // ======================================================
 
   useEffect(() => {
     if (!shopId) return;
 
     fetchSelectedMenu();
-  }, [shopId, selectedDate, fetchSelectedMenu]);
+  }, [shopId, fetchSelectedMenu]);
 
   // ======================================================
-  // SAVE DAILY MENU
+  // REFRESH
+  // ======================================================
+
+  const refreshAll = async () => {
+    if (!shopId) return;
+
+    setRefreshing(true);
+    setErrorMessage("");
+    setSavedMessage("");
+
+    try {
+      await fetchMonthlyMenus();
+      await fetchSelectedMenu();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  // ======================================================
+  // MEAL TYPE SELECTION
+  // ======================================================
+
+  const handleMealTypeChange = (mealType) => {
+    setSelectedMealType(mealType);
+    setErrorMessage("");
+    setSavedMessage("");
+  };
+
+  // ======================================================
+  // MODAL HANDLERS
+  // ======================================================
+
+  const openAddModal = () => {
+    if (selectedMenu?._id) {
+      setErrorMessage(
+        `A ${selectedMealType} menu already exists for this date. Please edit the existing menu.`
+      );
+      return;
+    }
+
+    setModalMode("add");
+    setForm(createEmptyForm(selectedMealType));
+    setErrorMessage("");
+    setSavedMessage("");
+    setShowModal(true);
+  };
+
+  const openEditModal = () => {
+    if (!selectedMenu) return;
+
+    setModalMode("edit");
+
+    setForm({
+      menuName: selectedMenu.menuName || "",
+      description: selectedMenu.description || "",
+      dishes:
+        selectedMenu.dishes?.length > 0
+          ? [...selectedMenu.dishes]
+          : [""],
+      price: String(selectedMenu.price || ""),
+      image: selectedMenu.image?.url || "",
+    });
+
+    setErrorMessage("");
+    setSavedMessage("");
+    setShowModal(true);
+  };
+
+  const closeModal = () => {
+    if (saving) return;
+
+    setShowModal(false);
+    setForm(createEmptyForm(selectedMealType));
+  };
+
+  // ======================================================
+  // DISH FORM HANDLERS
+  // ======================================================
+
+  const addDishField = () => {
+    setForm((previous) => ({
+      ...previous,
+      dishes: [...previous.dishes, ""],
+    }));
+  };
+
+  const updateDishField = (index, value) => {
+    setForm((previous) => ({
+      ...previous,
+      dishes: previous.dishes.map((dish, i) =>
+        i === index ? value : dish
+      ),
+    }));
+  };
+
+  const removeDishField = (index) => {
+    setForm((previous) => ({
+      ...previous,
+      dishes:
+        previous.dishes.length === 1
+          ? [""]
+          : previous.dishes.filter((_, i) => i !== index),
+    }));
+  };
+
+  // ======================================================
+  // SAVE MENU
   // POST /shop/:shopId/daily-menus
-  // PUT  /shop/:shopId/daily-menus/:date
+  // PUT /shop/:shopId/daily-menus/:date/:mealType
   // ======================================================
 
   const saveDailyMenu = async (event) => {
@@ -386,15 +473,11 @@ export default function DailyMenu() {
 
     const payload = {
       date: selectedDate,
+      mealType: selectedMealType,
       menuName: form.menuName.trim(),
       description: form.description.trim(),
-
-      dishes: dishes.map((name) => ({
-        name,
-      })),
-
+      dishes: dishes.map((name) => ({ name })),
       price: Number(form.price),
-
       image: {
         url: form.image.trim(),
         publicId: "",
@@ -412,7 +495,7 @@ export default function DailyMenu() {
 
       if (modalMode === "edit") {
         response = await axiosInstance.put(
-          `/shop/${shopId}/daily-menus/${selectedDate}`,
+          `/shop/${shopId}/daily-menus/${selectedDate}/${selectedMealType}`,
           payload
         );
       } else {
@@ -422,18 +505,17 @@ export default function DailyMenu() {
         );
       }
 
-      console.log("Save daily menu response:", response.data);
+      console.log("Save menu response:", response.data);
 
       setSavedMessage(
         modalMode === "edit"
-          ? "Daily menu updated successfully."
-          : "Daily menu created successfully."
+          ? `${selectedMealType} menu updated successfully.`
+          : `${selectedMealType} menu created successfully.`
       );
 
       setShowModal(false);
-      setForm(createEmptyForm());
+      setForm(createEmptyForm(selectedMealType));
 
-      // Reload backend data after saving.
       await fetchMonthlyMenus();
       await fetchSelectedMenu();
     } catch (error) {
@@ -451,94 +533,8 @@ export default function DailyMenu() {
   };
 
   // ======================================================
-  // OPEN CREATE MODAL
-  // ======================================================
-
-  const openAddModal = () => {
-    if (selectedMenu?._id) {
-      setErrorMessage(
-        "A menu already exists for this date. Edit the existing menu instead."
-      );
-      return;
-    }
-
-    setModalMode("add");
-    setForm(createEmptyForm());
-
-    setErrorMessage("");
-    setSavedMessage("");
-
-    setShowModal(true);
-  };
-
-  // ======================================================
-  // OPEN EDIT MODAL
-  // ======================================================
-
-  const openEditModal = () => {
-    if (!selectedMenu) return;
-
-    setModalMode("edit");
-
-    setForm({
-      menuName: selectedMenu.menuName || "",
-      description: selectedMenu.description || "",
-
-      dishes:
-        selectedMenu.dishes?.length > 0
-          ? [...selectedMenu.dishes]
-          : [""],
-
-      price: String(selectedMenu.price || ""),
-      image: selectedMenu.image?.url || "",
-    });
-
-    setErrorMessage("");
-    setSavedMessage("");
-
-    setShowModal(true);
-  };
-
-  const closeModal = () => {
-    if (saving) return;
-
-    setShowModal(false);
-    setForm(createEmptyForm());
-  };
-
-  // ======================================================
-  // DISH FORM HELPERS
-  // ======================================================
-
-  const addDishField = () => {
-    setForm((previous) => ({
-      ...previous,
-      dishes: [...previous.dishes, ""],
-    }));
-  };
-
-  const updateDishField = (index, value) => {
-    setForm((previous) => ({
-      ...previous,
-      dishes: previous.dishes.map((dish, i) =>
-        i === index ? value : dish
-      ),
-    }));
-  };
-
-  const removeDishField = (index) => {
-    setForm((previous) => ({
-      ...previous,
-      dishes:
-        previous.dishes.length === 1
-          ? [""]
-          : previous.dishes.filter((_, i) => i !== index),
-    }));
-  };
-
-  // ======================================================
-  // TOGGLE MENU STATUS
-  // PATCH /shop/:shopId/daily-menus/:date/status
+  // ACTIVATE / DEACTIVATE MENU
+  // PATCH /shop/:shopId/daily-menus/:date/:mealType/status
   // ======================================================
 
   const toggleMenuStatus = async () => {
@@ -552,7 +548,7 @@ export default function DailyMenu() {
       setSavedMessage("");
 
       const response = await axiosInstance.patch(
-        `/shop/${shopId}/daily-menus/${selectedDate}/status`,
+        `/shop/${shopId}/daily-menus/${selectedDate}/${selectedMealType}/status`,
         {
           isActive: newStatus,
         }
@@ -562,8 +558,8 @@ export default function DailyMenu() {
 
       setSavedMessage(
         newStatus
-          ? "Daily menu activated."
-          : "Daily menu deactivated."
+          ? `${selectedMealType} menu activated successfully.`
+          : `${selectedMealType} menu deactivated successfully.`
       );
 
       await fetchMonthlyMenus();
@@ -584,14 +580,14 @@ export default function DailyMenu() {
 
   // ======================================================
   // DELETE MENU
-  // DELETE /shop/:shopId/daily-menus/:date
+  // DELETE /shop/:shopId/daily-menus/:date/:mealType
   // ======================================================
 
   const deleteDailyMenu = async () => {
     if (!selectedMenu?._id || !shopId) return;
 
     const confirmed = window.confirm(
-      `Delete the complete menu for ${formatDisplayDate(selectedDate)}?`
+      `Are you sure you want to delete the ${selectedMealType} menu for ${formatDisplayDate(selectedDate)}?`
     );
 
     if (!confirmed) return;
@@ -602,19 +598,23 @@ export default function DailyMenu() {
       setSavedMessage("");
 
       const response = await axiosInstance.delete(
-        `/shop/${shopId}/daily-menus/${selectedDate}`
+        `/shop/${shopId}/daily-menus/${selectedDate}/${selectedMealType}`
       );
 
       console.log("Delete menu response:", response.data);
 
       setMenus((previous) => ({
         ...previous,
-        [selectedDate]: null,
+        [selectedDate]: {
+          lunch: previous[selectedDate]?.lunch || null,
+          dinner: previous[selectedDate]?.dinner || null,
+          [selectedMealType]: null,
+        },
       }));
 
-      setSavedMessage("Daily menu deleted successfully.");
-
-      await fetchMonthlyMenus();
+      setSavedMessage(
+        `${selectedMealType} menu deleted successfully.`
+      );
     } catch (error) {
       console.error(
         "Delete menu error:",
@@ -630,7 +630,7 @@ export default function DailyMenu() {
   };
 
   // ======================================================
-  // CALENDAR
+  // CALENDAR HELPERS
   // ======================================================
 
   const changeMonth = (direction) => {
@@ -685,35 +685,19 @@ export default function DailyMenu() {
   };
 
   const hasMenu = (date) =>
-    Boolean(menus[date]?._id);
+    Boolean(
+      menus[date]?.lunch?._id ||
+      menus[date]?.dinner?._id
+    );
 
   // ======================================================
-  // REFRESH
-  // ======================================================
-
-  const refreshAll = async () => {
-    if (!shopId) return;
-
-    setRefreshing(true);
-    setErrorMessage("");
-    setSavedMessage("");
-
-    try {
-      await fetchMonthlyMenus();
-      await fetchSelectedMenu();
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  // ======================================================
-  // LOADING
+  // LOADING STATE
   // ======================================================
 
   if (loading) {
     return (
       <div className="flex min-h-[350px] items-center justify-center gap-3 text-gray-500">
-        <LoaderCircle className="animate-spin" size={22} />
+        <LoaderCircle size={22} className="animate-spin" />
         Loading daily menus...
       </div>
     );
@@ -725,7 +709,6 @@ export default function DailyMenu() {
 
   return (
     <div className="space-y-6 pb-10">
-
       {/* HEADER */}
 
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -735,28 +718,24 @@ export default function DailyMenu() {
           </h1>
 
           <p className="mt-1 text-sm text-gray-500">
-            Create and manage date-wise tiffin menus for your customers.
+            Create and manage date-wise lunch and dinner menus for your customers.
           </p>
         </div>
 
-        <div className="flex gap-2">
-          <button
-            onClick={refreshAll}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
-          >
-            <RefreshCw
-              size={17}
-              className={refreshing ? "animate-spin" : ""}
-            />
-            Refresh
-          </button>
-
-        
-        </div>
+        <button
+          onClick={refreshAll}
+          disabled={refreshing}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+        >
+          <RefreshCw
+            size={17}
+            className={refreshing ? "animate-spin" : ""}
+          />
+          Refresh
+        </button>
       </div>
 
-      {/* MESSAGES */}
+      {/* SUCCESS MESSAGE */}
 
       {savedMessage && (
         <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
@@ -771,6 +750,8 @@ export default function DailyMenu() {
           </button>
         </div>
       )}
+
+      {/* ERROR MESSAGE */}
 
       {errorMessage && (
         <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -797,15 +778,15 @@ export default function DailyMenu() {
         />
 
         <StatCard
-          title="Active Menu Days"
-          value={activeDays}
+          title="Active Meal Menus"
+          value={activeMenus}
           icon={<CalendarCheck size={21} />}
           color="green"
         />
 
         <StatCard
-          title="Inactive Menu Days"
-          value={inactiveDays}
+          title="Inactive Meal Menus"
+          value={inactiveMenus}
           icon={<Clock size={21} />}
           color="orange"
         />
@@ -821,7 +802,6 @@ export default function DailyMenu() {
       {/* MAIN LAYOUT */}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_1.35fr]">
-
         {/* CALENDAR */}
 
         <div className="h-fit rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -832,7 +812,7 @@ export default function DailyMenu() {
               </h2>
 
               <p className="mt-1 text-xs text-gray-500">
-                Select a date to view its tiffin menu.
+                Select a date to view its tiffin menus.
               </p>
             </div>
 
@@ -841,6 +821,8 @@ export default function DailyMenu() {
               size={23}
             />
           </div>
+
+          {/* CALENDAR NAVIGATION */}
 
           <div className="mb-5 flex items-center justify-between">
             <h3 className="text-base font-bold text-gray-900">
@@ -874,6 +856,8 @@ export default function DailyMenu() {
             </div>
           </div>
 
+          {/* WEEK DAYS */}
+
           <div className="mb-2 grid grid-cols-7 text-center">
             {[
               "Mon",
@@ -893,6 +877,8 @@ export default function DailyMenu() {
             ))}
           </div>
 
+          {/* CALENDAR DATES */}
+
           <div className="grid grid-cols-7 gap-1.5">
             {calendarDays.map((date, index) => {
               if (!date) {
@@ -901,10 +887,17 @@ export default function DailyMenu() {
 
               const isSelected = date === selectedDate;
               const isToday = date === formatDate(new Date());
+
+              const lunchMenu = menus[date]?.lunch;
+              const dinnerMenu = menus[date]?.dinner;
+
               const scheduled = hasMenu(date);
 
+              const hasActiveMenu =
+                lunchMenu?.isActive || dinnerMenu?.isActive;
+
               const isInactive =
-                menus[date]?.isActive === false;
+                scheduled && !hasActiveMenu;
 
               return (
                 <button
@@ -927,15 +920,31 @@ export default function DailyMenu() {
                   </span>
 
                   {scheduled && (
-                    <span
-                      className={`mt-1 h-1.5 w-1.5 rounded-full ${
-                        isSelected
-                          ? "bg-white"
-                          : isInactive
-                          ? "bg-red-500"
-                          : "bg-green-500"
-                      }`}
-                    />
+                    <span className="mt-1 flex items-center gap-1">
+                      {lunchMenu && (
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isSelected
+                              ? "bg-white"
+                              : lunchMenu.isActive
+                              ? "bg-green-500"
+                              : "bg-red-500"
+                          }`}
+                        />
+                      )}
+
+                      {dinnerMenu && (
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isSelected
+                              ? "bg-white"
+                              : dinnerMenu.isActive
+                              ? "bg-green-500"
+                              : "bg-red-500"
+                          }`}
+                        />
+                      )}
+                    </span>
                   )}
 
                   {isToday && !isSelected && (
@@ -943,12 +952,18 @@ export default function DailyMenu() {
                       TODAY
                     </span>
                   )}
+
+                  {isInactive && !isSelected && (
+                    <span className="sr-only">
+                      Inactive menu
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
 
-          {/* LEGEND */}
+          {/* CALENDAR LEGEND */}
 
           <div className="mt-5 flex flex-wrap gap-4 border-t border-gray-100 pt-4">
             <Legend color="bg-green-600" label="Selected date" />
@@ -957,7 +972,7 @@ export default function DailyMenu() {
             <Legend color="bg-red-500" label="Inactive menu" />
           </div>
 
-          {/* SELECTED DATE */}
+          {/* SELECTED DATE SUMMARY */}
 
           <div className="mt-5 rounded-xl bg-gray-50 p-4">
             <p className="text-xs font-medium text-gray-500">
@@ -969,9 +984,9 @@ export default function DailyMenu() {
             </h3>
 
             <p className="mt-2 text-xs text-gray-500">
-              {selectedMenu
-                ? `${totalItems} dishes scheduled`
-                : "No menu created for this date."}
+              {menus[selectedDate]?.lunch ? "Lunch ✓" : "Lunch —"}
+              {" · "}
+              {menus[selectedDate]?.dinner ? "Dinner ✓" : "Dinner —"}
             </p>
           </div>
         </div>
@@ -979,14 +994,43 @@ export default function DailyMenu() {
         {/* SELECTED DATE MENU */}
 
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-
           {/* MENU HEADER */}
 
           <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
-            <div>
+            <div className="flex-1">
+              {/* LUNCH / DINNER SELECTOR */}
+
+              <div className="mb-3 inline-flex rounded-xl bg-gray-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => handleMealTypeChange("lunch")}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                    selectedMealType === "lunch"
+                      ? "bg-white text-green-700 shadow-sm"
+                      : "text-gray-500 hover:text-gray-800"
+                  }`}
+                >
+                  ☀️ Lunch
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleMealTypeChange("dinner")}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                    selectedMealType === "dinner"
+                      ? "bg-white text-green-700 shadow-sm"
+                      : "text-gray-500 hover:text-gray-800"
+                  }`}
+                >
+                  🌙 Dinner
+                </button>
+              </div>
+
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-bold text-gray-900">
-                  Daily Tiffin Menu
+                  {selectedMealType === "lunch"
+                    ? "Lunch Tiffin Menu"
+                    : "Dinner Tiffin Menu"}
                 </h2>
 
                 {selectedMenu && (
@@ -1007,6 +1051,8 @@ export default function DailyMenu() {
               </p>
             </div>
 
+            {/* MENU ACTIONS */}
+
             {selectedMenu && (
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1019,6 +1065,7 @@ export default function DailyMenu() {
                   }`}
                 >
                   <Power size={14} />
+
                   {selectedMenu.isActive
                     ? "Deactivate"
                     : "Activate"}
@@ -1041,6 +1088,8 @@ export default function DailyMenu() {
           {selectedMenu ? (
             <>
               <div className="p-5">
+                {/* MENU IMAGE */}
+
                 {selectedMenu.image?.url && (
                   <div className="mb-5 h-48 overflow-hidden rounded-xl bg-gray-100">
                     <img
@@ -1050,6 +1099,8 @@ export default function DailyMenu() {
                     />
                   </div>
                 )}
+
+                {/* MENU NAME */}
 
                 <div className="mb-5">
                   <h3 className="text-xl font-bold text-gray-900">
@@ -1118,7 +1169,7 @@ export default function DailyMenu() {
                 </div>
               </div>
 
-              {/* FOOTER */}
+              {/* MENU FOOTER */}
 
               <div className="flex flex-col justify-between gap-3 border-t border-gray-100 bg-gray-50 px-5 py-4 sm:flex-row sm:items-center">
                 <div>
@@ -1127,7 +1178,7 @@ export default function DailyMenu() {
                   </p>
 
                   <p className="mt-1 text-xs text-gray-500">
-                    Menu is saved for this date only.
+                    This menu is saved for this date and meal only.
                   </p>
                 </div>
 
@@ -1150,12 +1201,12 @@ export default function DailyMenu() {
               </div>
 
               <h3 className="font-bold text-gray-800">
-                No Tiffin Menu Created
+                No {selectedMealType === "lunch" ? "Lunch" : "Dinner"} Menu Created
               </h3>
 
               <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-gray-500">
-                There is no menu scheduled for this date.
-                Create a fresh tiffin menu by adding dishes
+                There is no {selectedMealType} menu scheduled for this date.
+                Create a {selectedMealType} tiffin menu by adding dishes
                 and setting the complete meal price.
               </p>
 
@@ -1164,7 +1215,9 @@ export default function DailyMenu() {
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
               >
                 <Plus size={17} />
-                Create Daily Menu
+
+                Create{" "}
+                {selectedMealType === "lunch" ? "Lunch" : "Dinner"} Menu
               </button>
             </div>
           )}
@@ -1181,9 +1234,9 @@ export default function DailyMenu() {
             <div className="flex items-center justify-between border-b border-gray-100 p-5">
               <div>
                 <h2 className="text-lg font-bold text-gray-900">
-                  {modalMode === "edit"
-                    ? "Edit Daily Tiffin Menu"
-                    : "Create Daily Tiffin Menu"}
+                  {modalMode === "edit" ? "Edit" : "Create"}{" "}
+                  {selectedMealType === "lunch" ? "Lunch" : "Dinner"}{" "}
+                  Tiffin Menu
                 </h2>
 
                 <p className="mt-1 text-xs text-gray-500">
@@ -1347,24 +1400,20 @@ export default function DailyMenu() {
                 </p>
               </div>
 
-              {/* IMAGE URL */}
-
-              <div>
-              </div>
+  
 
               {/* INFORMATION */}
 
               <div className="rounded-xl border border-green-100 bg-green-50 p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-green-800">
                   <CalendarDays size={17} />
-                  Date-specific tiffin menu
+                  Date-specific {selectedMealType} tiffin menu
                 </div>
 
                 <p className="mt-2 text-xs leading-5 text-green-700">
-                  This menu will be available for{" "}
-                  {formatDisplayDate(selectedDate)} only.
-                  You can create a completely different menu
-                  for every other date.
+                  This {selectedMealType} menu will be available for{" "}
+                  {formatDisplayDate(selectedDate)} only. Lunch and dinner
+                  menus are managed separately.
                 </p>
               </div>
             </div>
@@ -1444,9 +1493,7 @@ function StatCard({ title, value, icon, color }) {
     <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm text-gray-500">
-            {title}
-          </p>
+          <p className="text-sm text-gray-500">{title}</p>
 
           <h2 className="mt-2 text-2xl font-bold text-gray-900">
             {value}
