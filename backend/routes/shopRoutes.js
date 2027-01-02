@@ -40,6 +40,33 @@ import {
   deleteDailyMenu,
 }  from "../controllers/shop/dailyMenuController.js"
 
+
+
+import {
+  getShopOrders,
+  getSingleOrder,
+  updateOrderStatus,
+  getOrderStats,
+} from "../controllers/shop/orderController.js";
+
+
+
+import {
+  getShopSubscriptions,
+  getSubscriptionDetails,
+  getSubscriptionMeals,
+  updateMealDelivery,
+  pauseSubscription,
+  resumeSubscription,
+  cancelSubscription,
+} from "../controllers/shop/subscriptionController.js";
+
+
+import {
+  getShopCustomers,
+  getSingleShopCustomer,
+} from "../controllers/shop/customerController.js";
+
 import {
     getShopReviews,
   getShopReviewStats,
@@ -353,6 +380,138 @@ router.delete(
 );
 
 
+
+
+//----------------------------- ORDER MANAGEMENT ROUTES -------------------------------
+
+
+// 1. GET ALL ORDERS
+router.get(
+  "/:shopId/orders",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getShopOrders
+);
+
+// 2. GET ORDER STATISTICS
+router.get(
+  "/:shopId/orders/stats",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getOrderStats
+);
+
+// 3. GET SINGLE ORDER
+router.get(
+  "/:shopId/orders/:orderId",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getSingleOrder
+);
+
+// 4. UPDATE ORDER STATUS
+router.patch(
+  "/:shopId/orders/:orderId/status",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  updateOrderStatus
+);
+
+
+// ==========================================
+// SUBSCRIPTION MANAGEMENT ROUTES
+// ==========================================
+
+// 1. GET ALL SHOP SUBSCRIPTIONS
+router.get(
+  "/:shopId/subscriptions",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getShopSubscriptions
+);
+
+// 2. GET SINGLE SUBSCRIPTION DETAILS
+router.get(
+  "/:shopId/subscriptions/:subscriptionId",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getSubscriptionDetails
+);
+
+// 3. GET SUBSCRIPTION MEAL CALENDAR
+router.get(
+  "/:shopId/subscriptions/:subscriptionId/meals",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getSubscriptionMeals
+);
+
+// 4. UPDATE INDIVIDUAL MEAL DELIVERY STATUS
+router.patch(
+  "/:shopId/subscriptions/meals/:mealId/delivery",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  updateMealDelivery
+);
+
+// 5. PAUSE SUBSCRIPTION
+router.patch(
+  "/:shopId/subscriptions/:subscriptionId/pause",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  pauseSubscription
+);
+
+// 6. RESUME SUBSCRIPTION
+router.patch(
+  "/:shopId/subscriptions/:subscriptionId/resume",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  resumeSubscription
+);
+
+// 7. CANCEL SUBSCRIPTION
+router.patch(
+  "/:shopId/subscriptions/:subscriptionId/cancel",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  cancelSubscription
+);
+
+
+
+// ==========================================
+// CUSTOMER MANAGEMENT ROUTES
+// ==========================================
+
+// GET ALL CUSTOMERS
+router.get(
+  "/:shopId/customers",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getShopCustomers
+);
+
+// GET SINGLE CUSTOMER DETAILS
+router.get(
+  "/:shopId/customers/:customerId",
+  protect,
+  authorizeRoles("shop"),
+  requireApprovedShop,
+  getSingleShopCustomer
+);
 
 
 
