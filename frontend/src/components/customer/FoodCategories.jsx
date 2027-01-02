@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -16,228 +15,7 @@ import {
   X,
   ChevronRight,
 } from "lucide-react";
-
-const categories = [
-  {
-    id: "thalis",
-    name: "Thalis",
-    subtitle: "Complete meals",
-    count: 18,
-    image:
-      "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700",
-    color: "bg-orange-50",
-  },
-  {
-    id: "north-indian",
-    name: "North Indian",
-    subtitle: "Traditional flavours",
-    count: 24,
-    image:
-      "https://images.unsplash.com/photo-1547592180-85f173990554?w=700",
-    color: "bg-green-50",
-  },
-  {
-    id: "south-indian",
-    name: "South Indian",
-    subtitle: "Dosa, idli & more",
-    count: 16,
-    image:
-      "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=700",
-    color: "bg-yellow-50",
-  },
-  {
-    id: "healthy",
-    name: "Healthy Food",
-    subtitle: "Nutritious choices",
-    count: 12,
-    image:
-      "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=700",
-    color: "bg-emerald-50",
-  },
-  {
-    id: "breakfast",
-    name: "Breakfast",
-    subtitle: "Start your day right",
-    count: 15,
-    image:
-      "https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?w=700",
-    color: "bg-amber-50",
-  },
-  {
-    id: "snacks",
-    name: "Snacks",
-    subtitle: "Quick bites",
-    count: 20,
-    image:
-      "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=700",
-    color: "bg-rose-50",
-  },
-  {
-    id: "paneer",
-    name: "Paneer Specials",
-    subtitle: "Rich & delicious",
-    count: 14,
-    image:
-      "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=700",
-    color: "bg-red-50",
-  },
-  {
-    id: "rice",
-    name: "Rice & Combos",
-    subtitle: "Comfort in a bowl",
-    count: 19,
-    image:
-      "https://images.unsplash.com/photo-1512058564366-18510be2db19?w=700",
-    color: "bg-blue-50",
-  },
-];
-
-const foodItems = [
-  {
-    id: "101",
-    name: "Homestyle Veg Thali",
-    description: "Roti, sabzi, dal, rice and salad.",
-    price: 149,
-    originalPrice: 179,
-    rating: 4.8,
-    reviews: 125,
-    time: "25–35 min",
-    kitchen: "Maa Ka Kitchen",
-    kitchenId: "1",
-    category: "thalis",
-    categoryName: "Thalis",
-    veg: true,
-    popular: true,
-    image:
-      "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700",
-  },
-  {
-    id: "102",
-    name: "Masala Dosa",
-    description: "Crispy dosa with potato masala and chutney.",
-    price: 89,
-    originalPrice: 109,
-    rating: 4.7,
-    reviews: 98,
-    time: "25–40 min",
-    kitchen: "South Spice Kitchen",
-    kitchenId: "3",
-    category: "south-indian",
-    categoryName: "South Indian",
-    veg: true,
-    popular: true,
-    image:
-      "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=700",
-  },
-  {
-    id: "103",
-    name: "Protein Power Bowl",
-    description: "A balanced bowl packed with nutritious ingredients.",
-    price: 179,
-    originalPrice: 199,
-    rating: 4.6,
-    reviews: 76,
-    time: "20–30 min",
-    kitchen: "Healthy Bites",
-    kitchenId: "2",
-    category: "healthy",
-    categoryName: "Healthy Food",
-    veg: true,
-    popular: true,
-    image:
-      "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=700",
-  },
-  {
-    id: "104",
-    name: "Paneer Butter Masala",
-    description: "Creamy paneer gravy with fresh Indian spices.",
-    price: 169,
-    originalPrice: 189,
-    rating: 4.8,
-    reviews: 112,
-    time: "30–40 min",
-    kitchen: "The Punjabi Tadka",
-    kitchenId: "5",
-    category: "paneer",
-    categoryName: "Paneer Specials",
-    veg: true,
-    popular: true,
-    image:
-      "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=700",
-  },
-  {
-    id: "105",
-    name: "Dal Tadka Rice",
-    description: "Comforting yellow dal served with steamed rice.",
-    price: 99,
-    originalPrice: 119,
-    rating: 4.7,
-    reviews: 87,
-    time: "25–35 min",
-    kitchen: "Maa Ka Kitchen",
-    kitchenId: "1",
-    category: "rice",
-    categoryName: "Rice & Combos",
-    veg: true,
-    popular: false,
-    image:
-      "https://images.unsplash.com/photo-1512058564366-18510be2db19?w=700",
-  },
-  {
-    id: "106",
-    name: "Aloo Paratha",
-    description: "Stuffed paratha served with curd and pickle.",
-    price: 69,
-    originalPrice: 79,
-    rating: 4.5,
-    reviews: 65,
-    time: "20–30 min",
-    kitchen: "Ghar Jaisa Khana",
-    kitchenId: "6",
-    category: "breakfast",
-    categoryName: "Breakfast",
-    veg: true,
-    popular: false,
-    image:
-      "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=700",
-  },
-  {
-    id: "107",
-    name: "Chole Bhature",
-    description: "Spicy Punjabi chole with fluffy bhature.",
-    price: 119,
-    originalPrice: 139,
-    rating: 4.6,
-    reviews: 91,
-    time: "30–40 min",
-    kitchen: "The Punjabi Tadka",
-    kitchenId: "5",
-    category: "snacks",
-    categoryName: "Snacks",
-    veg: true,
-    popular: false,
-    image:
-      "https://images.unsplash.com/photo-1626132647523-66f5bf380027?w=700",
-  },
-  {
-    id: "108",
-    name: "Regular Dabba",
-    description: "Four rotis, seasonal sabzi, dal and rice.",
-    price: 89,
-    originalPrice: 99,
-    rating: 4.5,
-    reviews: 73,
-    time: "30–40 min",
-    kitchen: "Daily Dabba House",
-    kitchenId: "4",
-    category: "thalis",
-    categoryName: "Thalis",
-    veg: true,
-    popular: false,
-    image:
-      "https://images.unsplash.com/photo-1547592180-85f173990554?w=700",
-  },
-];
+import axiosInstance from "../../api/axiosInstance";
 
 function getCart() {
   try {
@@ -250,6 +28,11 @@ function getCart() {
 export default function FoodCategories() {
   const navigate = useNavigate();
 
+  const [categories, setCategories] = useState([]);
+  const [foodItems, setFoodItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("popular");
@@ -260,9 +43,63 @@ export default function FoodCategories() {
   const [favourites, setFavourites] = useState([]);
   const [notification, setNotification] = useState("");
 
+  // Fetch categories and food items from backend
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchFoodData = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const [categoryResponse, foodResponse] = await Promise.all([
+          axiosInstance.get("/user/food-categories"),
+          axiosInstance.get("/user/food-items"),
+        ]);
+
+        if (!isMounted) return;
+
+        if (categoryResponse.data?.success) {
+          setCategories(categoryResponse.data.categories || []);
+        } else {
+          throw new Error(
+            categoryResponse.data?.message ||
+              "Unable to load food categories."
+          );
+        }
+
+        if (foodResponse.data?.success) {
+          setFoodItems(foodResponse.data.foodItems || []);
+        } else {
+          throw new Error(
+            foodResponse.data?.message || "Unable to load food items."
+          );
+        }
+      } catch (err) {
+        console.error("Fetch Food Categories Error:", err);
+
+        if (isMounted) {
+          setError(
+            err.response?.data?.message ||
+              err.message ||
+              "Unable to load food items. Please try again."
+          );
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchFoodData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const cartCount = cart.reduce(
-    (total, item) => total + item.quantity,
-    0,
+    (total, item) => total + (Number(item.quantity) || 0),
+    0
   );
 
   const filteredFoods = useMemo(() => {
@@ -270,40 +107,56 @@ export default function FoodCategories() {
 
     if (selectedCategory !== "all") {
       result = result.filter(
-        (food) => food.category === selectedCategory,
+        (food) => food.category === selectedCategory
       );
     }
 
     if (search.trim()) {
-      const query = search.toLowerCase();
+      const query = search.trim().toLowerCase();
 
       result = result.filter(
         (food) =>
-          food.name.toLowerCase().includes(query) ||
-          food.description.toLowerCase().includes(query) ||
-          food.kitchen.toLowerCase().includes(query) ||
-          food.categoryName.toLowerCase().includes(query),
+          food.name?.toLowerCase().includes(query) ||
+          food.description?.toLowerCase().includes(query) ||
+          food.kitchen?.toLowerCase().includes(query) ||
+          food.categoryName?.toLowerCase().includes(query)
       );
     }
 
     if (vegOnly) {
-      result = result.filter((food) => food.veg);
+      result = result.filter(
+        (food) => food.foodType === "veg" || food.veg === true
+      );
     }
 
-    result = result.filter((food) => food.price <= maxPrice);
+    result = result.filter(
+      (food) => Number(food.price) <= maxPrice
+    );
 
     if (sortBy === "price-low") {
-      result.sort((a, b) => a.price - b.price);
+      result.sort((a, b) => Number(a.price) - Number(b.price));
     } else if (sortBy === "price-high") {
-      result.sort((a, b) => b.price - a.price);
+      result.sort((a, b) => Number(b.price) - Number(a.price));
     } else if (sortBy === "rating") {
-      result.sort((a, b) => b.rating - a.rating);
+      result.sort(
+        (a, b) => Number(b.rating || 0) - Number(a.rating || 0)
+      );
     } else if (sortBy === "popular") {
-      result.sort((a, b) => Number(b.popular) - Number(a.popular));
+      result.sort(
+        (a, b) =>
+          Number(Boolean(b.popular)) - Number(Boolean(a.popular))
+      );
     }
 
     return result;
-  }, [selectedCategory, search, sortBy, vegOnly, maxPrice]);
+  }, [
+    foodItems,
+    selectedCategory,
+    search,
+    sortBy,
+    vegOnly,
+    maxPrice,
+  ]);
 
   const showNotification = (message) => {
     setNotification(message);
@@ -312,9 +165,10 @@ export default function FoodCategories() {
 
   const addToCart = (food) => {
     const updatedCart = [...cart];
+
     const existing = updatedCart.find(
       (item) =>
-        item.id === food.id && item.kitchenId === food.kitchenId,
+        item.id === food.id && item.kitchenId === food.kitchenId
     );
 
     if (existing) {
@@ -332,7 +186,11 @@ export default function FoodCategories() {
     }
 
     setCart(updatedCart);
-    localStorage.setItem("tiffinbox_cart", JSON.stringify(updatedCart));
+    localStorage.setItem(
+      "tiffinbox_cart",
+      JSON.stringify(updatedCart)
+    );
+
     showNotification(`${food.name} added to cart`);
   };
 
@@ -340,7 +198,7 @@ export default function FoodCategories() {
     setFavourites((previous) =>
       previous.includes(foodId)
         ? previous.filter((id) => id !== foodId)
-        : [...previous, foodId],
+        : [...previous, foodId]
     );
   };
 
@@ -352,8 +210,35 @@ export default function FoodCategories() {
     setMaxPrice(500);
   };
 
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f8faf8]">
+        <div className="text-center">
+          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-green-200 border-t-green-700" />
+          <p className="mt-4 font-semibold text-gray-700">
+            Loading delicious food...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#f8faf8] text-gray-800">
+      {error && (
+        <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <span>{error}</span>
+            <button
+              onClick={() => window.location.reload()}
+              className="font-bold underline"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Navbar */}
       {/* <nav className="sticky top-0 z-40 border-b border-gray-100 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
@@ -419,7 +304,9 @@ export default function FoodCategories() {
             Home
           </Link>
           <ChevronRight size={15} />
-          <span className="font-semibold text-gray-800">Categories</span>
+          <span className="font-semibold text-gray-800">
+            Categories
+          </span>
         </div>
 
         {/* Hero */}
@@ -428,243 +315,183 @@ export default function FoodCategories() {
             <span className="rounded-full bg-white/15 px-4 py-2 text-xs font-bold uppercase tracking-wider text-green-100">
               Explore your cravings
             </span>
+
             <h1 className="mt-5 text-3xl font-extrabold leading-tight sm:text-5xl">
               What are you
               <br />
               craving today?
             </h1>
+
             <p className="mt-4 max-w-lg text-sm leading-6 text-green-100 sm:text-base">
               Explore delicious meals across different categories. From
               homestyle thalis to healthy bowls, find something you'll love.
             </p>
 
             <div className="mt-7 flex max-w-xl items-center rounded-2xl bg-white p-2 shadow-lg">
-              <Search className="ml-3 shrink-0 text-gray-400" size={21} />
+              <Search
+                className="ml-3 shrink-0 text-gray-400"
+                size={21}
+              />
+
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search dishes, cuisines or kitchens..."
-                className="min-w-0 flex-1 px-3 py-3 text-sm text-gray-800 outline-none"
+                placeholder="Search food, kitchens..."
+                className="w-full bg-transparent px-3 py-3 text-sm text-gray-800 outline-none"
               />
-              {search && (
-                <button
-                  onClick={() => setSearch("")}
-                  className="mr-2 rounded-lg p-2 text-gray-400 hover:bg-gray-100"
-                >
-                  <X size={17} />
-                </button>
-              )}
             </div>
-          </div>
-
-          <div className="pointer-events-none absolute -right-10 -top-20 hidden h-80 w-80 rounded-full border-[35px] border-white/10 lg:block" />
-          <div className="pointer-events-none absolute -bottom-32 right-40 hidden h-72 w-72 rounded-full bg-green-700/60 lg:block" />
-          <div className="pointer-events-none absolute right-20 top-14 hidden text-green-200/20 lg:block">
-            <Utensils size={180} />
           </div>
         </section>
 
-        {/* Category cards */}
+        {/* Categories */}
         <section className="mt-12">
-          <div className="flex items-end justify-between gap-3">
+          <div className="mb-6 flex items-center justify-between">
             <div>
-              <p className="text-sm font-bold uppercase tracking-wider text-green-700">
-                Browse by category
+              <p className="text-sm font-semibold text-green-700">
+                Find your favourite
               </p>
-              <h2 className="mt-1 text-2xl font-extrabold text-gray-900 sm:text-3xl">
-                Explore food categories
+              <h2 className="mt-1 text-2xl font-extrabold text-gray-900">
+                Browse Categories
               </h2>
-              <p className="mt-2 text-sm text-gray-500">
-                Find the perfect meal for every mood.
-              </p>
             </div>
-            <span className="hidden text-sm text-gray-500 sm:block">
-              {categories.length} categories
-            </span>
+
+            <button
+              onClick={() => setSelectedCategory("all")}
+              className="text-sm font-bold text-green-700 hover:underline"
+            >
+              View all
+            </button>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             {categories.map((category) => (
               <button
                 key={category.id}
-                onClick={() => {
-                  setSelectedCategory(category.id);
-                  document
-                    .getElementById("food-list")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                }}
-                className={`group overflow-hidden rounded-2xl border bg-white text-left transition hover:-translate-y-1 hover:shadow-lg ${
+                onClick={() =>
+                  setSelectedCategory(
+                    selectedCategory === category.id
+                      ? "all"
+                      : category.id
+                  )
+                }
+                className={`overflow-hidden rounded-2xl border text-left transition hover:-translate-y-1 hover:shadow-md ${
                   selectedCategory === category.id
-                    ? "border-green-600 ring-2 ring-green-100"
-                    : "border-gray-100"
+                    ? "border-green-700 bg-green-50 ring-2 ring-green-600"
+                    : "border-gray-100 bg-white"
                 }`}
               >
-                <div className="relative h-32 overflow-hidden sm:h-40">
+                <div className="h-28 overflow-hidden bg-gray-100">
                   <img
-                    src={category.image}
+                    src={
+                      category.image ||
+                      "https://images.unsplash.com/photo-1547592180-85f173990554?w=500"
+                    }
                     alt={category.name}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
+                    className="h-full w-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                  <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-green-800">
-                    {category.count} items
-                  </span>
                 </div>
-                <div className="p-4">
-                  <h3 className="font-bold text-gray-900 group-hover:text-green-700">
+
+                <div className="p-3">
+                  <h3 className="truncate text-sm font-bold text-gray-900">
                     {category.name}
                   </h3>
+
                   <p className="mt-1 text-xs text-gray-500">
-                    {category.subtitle}
+                    {category.count || 0} items
                   </p>
-                  <div className="mt-3 flex items-center gap-1 text-xs font-bold text-green-700">
-                    Explore <ArrowRight size={14} />
-                  </div>
                 </div>
               </button>
             ))}
           </div>
-        </section>
 
-        {/* Quick picks */}
-        <section className="mt-12 grid gap-4 sm:grid-cols-2">
-          <button
-            onClick={() => {
-              setVegOnly(true);
-              document
-                .getElementById("food-list")
-                ?.scrollIntoView({ behavior: "smooth" });
-            }}
-            className="flex items-center gap-4 rounded-2xl border border-green-100 bg-green-50 p-5 text-left transition hover:shadow-md"
-          >
-            <div className="rounded-xl bg-green-700 p-3 text-white">
-              <Leaf size={25} />
+          {categories.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
+              No food categories available right now.
             </div>
-            <div className="flex-1">
-              <h3 className="font-bold text-gray-900">Pure Veg Choices</h3>
-              <p className="mt-1 text-sm text-gray-600">
-                Browse vegetarian meals.
-              </p>
-            </div>
-            <ArrowRight className="text-green-700" />
-          </button>
-
-          <button
-            onClick={() => {
-              setSortBy("popular");
-              setSelectedCategory("all");
-              document
-                .getElementById("food-list")
-                ?.scrollIntoView({ behavior: "smooth" });
-            }}
-            className="flex items-center gap-4 rounded-2xl border border-orange-100 bg-orange-50 p-5 text-left transition hover:shadow-md"
-          >
-            <div className="rounded-xl bg-orange-500 p-3 text-white">
-              <Flame size={25} />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-bold text-gray-900">Popular Dishes</h3>
-              <p className="mt-1 text-sm text-gray-600">
-                Check out customer favourites.
-              </p>
-            </div>
-            <ArrowRight className="text-orange-600" />
-          </button>
+          )}
         </section>
 
         {/* Food listing */}
-        <section className="mt-14" id="food-list">
+        <section className="mt-14">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-sm font-bold uppercase tracking-wider text-green-700">
-                Find your favourite
+              <p className="text-sm font-semibold text-green-700">
+                Freshly prepared for you
               </p>
-              <h2 className="mt-1 text-2xl font-extrabold text-gray-900 sm:text-3xl">
+
+              <h2 className="mt-1 text-2xl font-extrabold text-gray-900">
                 {selectedCategory === "all"
-                  ? "Popular food items"
-                  : categories.find((c) => c.id === selectedCategory)?.name}
+                  ? "Explore Food"
+                  : categories.find(
+                      (category) => category.id === selectedCategory
+                    )?.name || "Explore Food"}
               </h2>
-              <p className="mt-2 text-sm text-gray-500">
-                Showing {filteredFoods.length} food items
+
+              <p className="mt-1 text-sm text-gray-500">
+                {filteredFoods.length} food items available
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
-                  showFilters
-                    ? "border-green-700 bg-green-50 text-green-800"
-                    : "border-gray-200 bg-white text-gray-700"
-                }`}
+                className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-gray-50"
               >
-                <SlidersHorizontal size={17} />
+                <SlidersHorizontal size={16} />
                 Filters
               </button>
 
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-green-600"
+                className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none"
               >
-                <option value="popular">Most Popular</option>
-                <option value="rating">Top Rated</option>
+                <option value="popular">Sort: Popular</option>
+                <option value="rating">Sort: Rating</option>
                 <option value="price-low">Price: Low to High</option>
                 <option value="price-high">Price: High to Low</option>
               </select>
             </div>
           </div>
 
-          {/* Filters panel */}
           {showFilters && (
-            <div className="mt-5 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-gray-900">Filter food items</h3>
-                <button
-                  onClick={clearFilters}
-                  className="text-sm font-semibold text-green-700"
-                >
-                  Reset all
-                </button>
-              </div>
-
-              <div className="mt-5 grid gap-6 sm:grid-cols-2">
-                <div>
-                  <label className="text-sm font-semibold text-gray-700">
-                    Maximum price: ₹{maxPrice}
-                  </label>
-                  <input
-                    type="range"
-                    min="50"
-                    max="500"
-                    step="10"
-                    value={maxPrice}
-                    onChange={(e) => setMaxPrice(Number(e.target.value))}
-                    className="mt-3 w-full accent-green-700"
-                  />
-                  <div className="flex justify-between text-xs text-gray-400">
-                    <span>₹50</span>
-                    <span>₹500</span>
-                  </div>
-                </div>
-
-                <label className="flex cursor-pointer items-center gap-3 self-center">
-                  <input
-                    type="checkbox"
-                    checked={vegOnly}
-                    onChange={(e) => setVegOnly(e.target.checked)}
-                    className="h-5 w-5 accent-green-700"
-                  />
-                  <span className="text-sm font-semibold text-gray-700">
-                    Show vegetarian food only
-                  </span>
+            <div className="mt-5 grid gap-5 rounded-2xl border border-gray-100 bg-white p-5 sm:grid-cols-2">
+              <div>
+                <label className="mb-3 block text-sm font-bold text-gray-800">
+                  Maximum price: ₹{maxPrice}
                 </label>
+
+                <input
+                  type="range"
+                  min="50"
+                  max="1000"
+                  step="50"
+                  value={maxPrice}
+                  onChange={(e) =>
+                    setMaxPrice(Number(e.target.value))
+                  }
+                  className="w-full accent-green-700"
+                />
               </div>
+
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={vegOnly}
+                  onChange={(e) => setVegOnly(e.target.checked)}
+                  className="h-4 w-4 accent-green-700"
+                />
+
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <Leaf size={17} className="text-green-700" />
+                  Vegetarian only
+                </span>
+              </label>
             </div>
           )}
 
-          {/* Selected category chips */}
-          {(selectedCategory !== "all" || search || vegOnly) && (
+          {/* Active filters */}
+          {(selectedCategory !== "all" || search || vegOnly || maxPrice < 500) && (
             <div className="mt-5 flex flex-wrap items-center gap-2">
               {selectedCategory !== "all" && (
                 <button
@@ -675,6 +502,7 @@ export default function FoodCategories() {
                   <X size={13} />
                 </button>
               )}
+
               {search && (
                 <button
                   onClick={() => setSearch("")}
@@ -684,6 +512,7 @@ export default function FoodCategories() {
                   <X size={13} />
                 </button>
               )}
+
               {vegOnly && (
                 <button
                   onClick={() => setVegOnly(false)}
@@ -693,6 +522,7 @@ export default function FoodCategories() {
                   <X size={13} />
                 </button>
               )}
+
               <button
                 onClick={clearFilters}
                 className="text-xs font-bold text-gray-500 underline"
@@ -708,22 +538,30 @@ export default function FoodCategories() {
               {filteredFoods.map((food) => (
                 <article
                   key={food.id}
-                   onClick={() => navigate(`/user/food/${food.id}`)}
+                  onClick={() => navigate(`/user/food/${food.id}`)}
                   className="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                 >
                   <div className="relative h-44 overflow-hidden">
                     <img
-                      src={food.image}
+                      src={
+                        food.image ||
+                        "https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700"
+                      }
                       alt={food.name}
                       className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
+
                     {food.popular && (
                       <span className="absolute left-3 top-3 rounded-full bg-orange-500 px-3 py-1 text-xs font-bold text-white">
                         POPULAR
                       </span>
                     )}
+
                     <button
-                      onClick={() => toggleFavourite(food.id)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggleFavourite(food.id);
+                      }}
                       aria-label="Toggle favourite"
                       className="absolute right-3 top-3 rounded-full bg-white p-2 text-gray-500 shadow hover:text-red-500"
                     >
@@ -736,6 +574,7 @@ export default function FoodCategories() {
                         }
                       />
                     </button>
+
                     <span className="absolute bottom-3 left-3 rounded-md bg-white/95 px-2 py-1 text-xs font-semibold text-green-800">
                       {food.categoryName}
                     </span>
@@ -746,13 +585,16 @@ export default function FoodCategories() {
                       <h3 className="font-bold text-gray-900">
                         {food.name}
                       </h3>
-                      <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-gray-700">
-                        <Star
-                          size={13}
-                          className="fill-yellow-400 text-yellow-400"
-                        />
-                        {food.rating}
-                      </span>
+
+                      {Number(food.rating) > 0 && (
+                        <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-gray-700">
+                          <Star
+                            size={13}
+                            className="fill-yellow-400 text-yellow-400"
+                          />
+                          {food.rating}
+                        </span>
+                      )}
                     </div>
 
                     <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-gray-500">
@@ -761,16 +603,26 @@ export default function FoodCategories() {
 
                     <Link
                       to={`/user/kitchens/${food.kitchenId}`}
+                      onClick={(event) => event.stopPropagation()}
                       className="mt-2 block truncate text-xs font-semibold text-green-700 hover:underline"
                     >
                       {food.kitchen}
                     </Link>
 
                     <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
-                      <Clock3 size={13} />
-                      {food.time}
-                      <span>•</span>
-                      {food.reviews} reviews
+                      {food.time && (
+                        <>
+                          <Clock3 size={13} />
+                          {food.time}
+                        </>
+                      )}
+
+                      {Number(food.reviews) > 0 && (
+                        <>
+                          {food.time && <span>•</span>}
+                          {food.reviews} reviews
+                        </>
+                      )}
                     </div>
 
                     <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4">
@@ -778,13 +630,19 @@ export default function FoodCategories() {
                         <span className="text-lg font-extrabold text-gray-900">
                           ₹{food.price}
                         </span>
-                        <span className="ml-2 text-xs text-gray-400 line-through">
-                          ₹{food.originalPrice}
-                        </span>
+
+                        {food.originalPrice && (
+                          <span className="ml-2 text-xs text-gray-400 line-through">
+                            ₹{food.originalPrice}
+                          </span>
+                        )}
                       </div>
 
                       <button
-                        onClick={() => addToCart(food)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          addToCart(food);
+                        }}
                         className="rounded-xl bg-green-700 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-green-800"
                       >
                         + Add
@@ -797,12 +655,15 @@ export default function FoodCategories() {
           ) : (
             <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white py-16 text-center">
               <Search size={38} className="mx-auto text-gray-300" />
+
               <h3 className="mt-3 text-lg font-bold text-gray-800">
                 No food items found
               </h3>
+
               <p className="mt-2 text-sm text-gray-500">
                 Try changing your search or filters.
               </p>
+
               <button
                 onClick={clearFilters}
                 className="mt-5 rounded-xl bg-green-700 px-5 py-3 text-sm font-bold text-white hover:bg-green-800"
@@ -820,13 +681,16 @@ export default function FoodCategories() {
               <span className="text-sm font-bold uppercase tracking-wider text-green-700">
                 Save more with subscriptions
               </span>
+
               <h2 className="mt-2 text-2xl font-extrabold text-gray-900 sm:text-3xl">
                 Your everyday meals, sorted.
               </h2>
+
               <p className="mt-3 text-sm leading-6 text-gray-600">
                 Explore daily, weekly and monthly meal plans from your
                 favourite cloud kitchens.
               </p>
+
               <Link
                 to="/user/plans"
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-bold text-white hover:bg-green-800"
@@ -834,6 +698,7 @@ export default function FoodCategories() {
                 Explore Meal Plans <ArrowRight size={17} />
               </Link>
             </div>
+
             <div className="hidden rounded-full bg-white p-8 text-green-700 sm:block">
               <ChefHat size={70} />
             </div>
@@ -849,17 +714,21 @@ export default function FoodCategories() {
             >
               TiffinBox
             </Link>
+
             <div className="flex flex-wrap justify-center gap-5 text-sm text-gray-500">
               <Link to="/user/kitchens" className="hover:text-green-700">
                 Kitchens
               </Link>
+
               <Link to="/user/orders" className="hover:text-green-700">
                 My Orders
               </Link>
+
               <Link to="/user/support" className="hover:text-green-700">
                 Support
               </Link>
             </div>
+
             <p className="text-xs text-gray-400">
               © 2026 TiffinBox. All rights reserved.
             </p>
@@ -875,10 +744,12 @@ export default function FoodCategories() {
               <p className="text-sm font-bold">
                 {cartCount} item{cartCount > 1 ? "s" : ""} in cart
               </p>
+
               <p className="text-xs text-green-100">
                 Your cart is ready
               </p>
             </div>
+
             <Link
               to="/user/cart"
               className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-bold text-green-800 hover:bg-green-50"
