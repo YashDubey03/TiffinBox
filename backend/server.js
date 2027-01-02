@@ -9,6 +9,7 @@ import adminRoutes from "./routes/adminRoutes.js";
 import connectDB from "./config/db.js";
 import shopRoutes from "./routes/shopRoutes.js";
 import { configureCloudinary } from "./config/cloudinary.js";
+import userRoutes from "./routes/userRoutes.js"
 
 dotenv.config();
 // Configure Cloudinary
@@ -46,6 +47,10 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 // shop route 
 app.use("/api/shop", shopRoutes);
+// user Routes
+app.use("/api/user", userRoutes);
+
+
 
 // Server
 const PORT = process.env.PORT || 5000;
